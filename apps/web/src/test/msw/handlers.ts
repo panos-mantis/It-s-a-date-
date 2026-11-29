@@ -2,6 +2,7 @@ import { http, HttpResponse, type RequestHandler } from 'msw';
 import { authStore, toDTO } from './auth-store';
 import { engagementHandlers } from './engagement-handlers';
 import { ideasHandlers } from './ideas-handlers';
+import { placesHandlers } from './places-handlers';
 
 export { authStore };
 
@@ -43,4 +44,5 @@ export const handlers: RequestHandler[] = [
   }),
   ...ideasHandlers,
   ...engagementHandlers,
+  ...placesHandlers,
 ];
