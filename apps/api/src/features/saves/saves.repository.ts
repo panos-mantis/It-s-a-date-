@@ -42,10 +42,20 @@ export const savesRepository = {
       items: { idea: Types.ObjectId }[];
       count: { n: number }[];
     }>([
+      // Match and sort first, so the { user, createdAt, _id } index serves both.
       { $match: { user: new Types.ObjectId(userId) } },
-      { $lookup: { from: 'ideas', localField: 'idea', foreignField: '_id', as: 'doc' } },
-      { $match: { 'doc.status': 'approved' } },
       { $sort: { createdAt: -1, _id: -1 } },
+      // Only the status is needed from each idea, not the whole document.
+      {
+        $lookup: {
+          from: 'ideas',
+          localField: 'idea',
+          foreignField: '_id',
+          pipeline: [{ $project: { status: 1 } }],
+          as: 'doc',
+        },
+      },
+      { $match: { 'doc.status': 'approved' } },
       {
         $facet: {
           items: [
