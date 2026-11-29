@@ -1,13 +1,20 @@
 # START HERE — resuming the It's a Date modernization
 
-Last updated: 2026-11-28 (Phases 2–5 merged). Read this first in a new session, then the files it points to.
+Last updated: 2026-11-29 (Phases 2–5 merged; 6a done, PR open). Read this first in a new session, then the files it points to.
 
 ## How to resume
 
 1. Open the folder `C:\Users\manti\Desktop\its-a-date` in VS Code and start a **new** Claude Code conversation.
 2. Phases 2–5 are merged into `modernize` (PRs #4–#7). Phase 5's Status section, at the top of `docs/superpowers/plans/2026-11-26-phase-5-pages.md`, lists the owner decisions that are still open.
-3. **Next:** Phases 6a (ratings and saves) and 6b (nearby places), which can run in parallel. Each writes its own plan first, with superpowers:writing-plans, from the spec, the roadmap and the hand-off notes below.
-4. Each phase ends with its own PR into `modernize`.
+3. **Phase 6a (ratings and saves) is done.** Its PR into `modernize` is open, from branch `phase-6a-ratings-saves`. Its Status section, at the top of `docs/superpowers/plans/2026-11-29-phase-6a-ratings-saves.md`, lists the open owner decisions and the notes for Phase 7.
+4. **Next:** Phase 6b (nearby places). Its plan is written: `docs/superpowers/plans/2026-11-29-phase-6b-places.md`, branch `phase-6b-places` from `modernize`. 6a and 6b both edit `IdeaDetailPage.tsx`, `src/test/msw/handlers.ts` and these docs, so whichever PR merges second rebases.
+5. Each phase ends with its own PR into `modernize`.
+
+**Hand-off notes from Phase 6a, for Phase 7**
+- The new Save index needs `syncIndexes()` on deploy, because `autoIndex` is off.
+- The stats recompute can store a stale count under concurrent writes to one idea. The next write heals it.
+- See the 6a Status section for the parked minor findings.
+- Throwaway dev user from the 6a check: `phase6a-check-1795982429@itsadate-dev.test`.
 
 **Hand-off notes from Phase 5**
 - **6a: ratings and saves.** Wire these onto the finished pages (ruling P1 left them out):
@@ -40,6 +47,23 @@ Last updated: 2026-11-28 (Phases 2–5 merged). Read this first in a new session
 5. For history only: the Phase 0 plan and its ledger, `.superpowers/sdd/2026-11-20-phase-0-security/progress.md`
 
 ## Where things stand
+
+**Phase 6a (ratings and saves) is done (2026-11-29). Its PR into `modernize` is open.**
+- **API:** `PUT` and `DELETE /ideas/:id/rating`, `PUT` and `DELETE /ideas/:id/save`, and `GET /me/saved`.
+  - Only approved ideas can be rated or saved.
+  - The routes are idempotent, and stats are recomputed on each write.
+  - Admin delete removes an idea's ratings and saves first.
+- **Web:**
+  - Hearts on Home cards and on the Idea detail pill.
+  - The rating panel on Idea detail.
+  - Profile tabs "Your ideas" and "Saved", with Undo.
+  - "Saved ideas" in the account menu.
+- **Checks:**
+  - Passed the real-API check on `itsadate_dev`, with everything reverted.
+  - Re-critiqued against the screens, and the polish is in.
+  - The final whole-branch review was clean after one fix wave.
+  - `npm run ci` passes: shared 40, api 198, web 438 tests.
+- **Ledger:** `.superpowers/sdd/2026-11-29-phase-6a-ratings-saves/progress.md`.
 
 **Phase 5 (pages) is merged into `modernize` (PR #7, 2026-11-28).**
 - **Pages built** in `apps/web`, from the approved screens: Home, Idea detail, Share an idea, Log in / Sign up, Profile (Your ideas), Admin (Pending, All ideas, Edit, Tags, Users) and 404.

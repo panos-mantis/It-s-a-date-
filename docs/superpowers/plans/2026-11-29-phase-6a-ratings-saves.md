@@ -2,6 +2,56 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+## Status (2026-11-29): read this first if you're picking the phase up
+
+**Phase 6a is done, and its PR into `modernize` is open.** All 7 tasks are complete. Each task passed its own review. The branch then passed the final whole-branch review after one fix wave, and a design re-critique after one polish pass. `npm run ci` passes: shared 40, api 198, web 438 tests. `prettier --check` is clean.
+
+- **Branch:** `phase-6a-ratings-saves`, from `modernize` at `3fea3cd`.
+- **Ledger:** `.superpowers/sdd/2026-11-29-phase-6a-ratings-saves/progress.md`. It's git-ignored and exists only on this machine. It holds every ruling, the deferred minor findings and the review reports.
+- **Real-API check (Task 7 Step 1): passed** on `itsadate_dev`.
+  - Tested: save, unsave, Undo on Profile, rate 4 then 2 then remove, the `top` sort, and the logged-out login links with their hints.
+  - Arrow keys alone sent no PUT.
+  - Every save and rating was reverted. The stats of all 53 ideas are identical before and after.
+  - The throwaway user `phase6a-check-1795982429@itsadate-dev.test` remains in dev as a plain user.
+- **Design re-critique (Task 7 Step 2):** the verdict was "polish", fixed in `3bc9d3e` and `f1af2b1`:
+  - The card heart is a 36px dot in a 44px hit box.
+  - Saved hearts fill with `--accent-ink`, as every approved screen does. The plan's "fill-accent" was wrong.
+  - "Remove rating" is a flush ghost button, and the pill padding matches the mock.
+  - The Saved panel bar ("N saved ideas") is added.
+
+### Commits
+- Task 1, rating routes: `7a93b9b`.
+- Task 2, save routes, the Saved list and the safe admin delete: `1bf17f7`.
+- Task 3, data layer: `765ccd8`, plus rapid taps serialized in `2cb0694`.
+- Task 4, hearts: `194a923`, plus 401/404 tests in `8b7ded9`.
+- Task 5, rating panel: `87b7133`, plus Enter on Remove and the sticky hover in `0f98a97`.
+- Task 6, Saved tab and menu: `14dda47`.
+- Final fix wave: `cf56d90`, `eb18f05`, `dd6d140`, `a61bf08`, `c447759`, `a07df6c`, `c7dcfbc`, `733fe17`, `7dd23cf`. They cover:
+  - Saved "Show more" after un-saves, Undo after a tab switch, and the badge count.
+  - A heart tap no longer cancels "Show more", and rollback is per idea.
+  - The SharePage flake, admin refreshes of Saved, and the outline heart on the logged-out link.
+  - One rating announcement, and the `/me/saved` index.
+- Design polish: `3bc9d3e`, `f1af2b1`.
+
+### Open owner decisions
+1. **Card titles on the 4-column grid** clamp to 2 lines next to the rating, for example "Beginner improv…". The approved `home.html` and `profile.html` do the same. Pick one: allow 3 lines, move the rating under the title, or keep it as is.
+2. **New copy not in the screens:**
+   - "We couldn't remove your rating. Try again." (a failed Remove rating).
+   - "We couldn't save that. Try again." on a failed Undo on Profile Saved.
+3. **Undo order:** Undo puts the card back in place, but a later refetch moves it to the top, because the re-save gets a fresh `createdAt`. Keeping the original date needs an API change.
+4. **`DESIGN.md` updates:**
+   - Empty rating stars use `--muted`, not `--border`, as the plan chose for contrast.
+   - Saved hearts are filled with ink, not coral.
+5. **Self-rating:** creators can rate and save their own ideas. The spec doesn't say either way.
+
+### For Phase 7
+- The new Save index `{ user: 1, createdAt: -1, _id: -1 }` needs `syncIndexes()` on deploy, because `autoIndex` is off by design.
+- The stats recompute (read, then write) can store a stale `ratingAvg` or `saveCount` under concurrent writes to one idea. The next write heals it. If it matters, use a version-guarded update or a transaction.
+- Parked minor findings, all in the ledger:
+  - A heart tap during the Saved tab's pre-"Show more" refetch can cancel it.
+  - A re-run "Show more" that fails shows no toast.
+  - While `useMe` loads, a logged-out heart is briefly a button.
+
 **Goal:** Logged-in users rate approved ideas 1–5 stars (one editable rating each) and save ideas with a heart. Average, count and save count update at once. Profile gets its Saved tab, and the account menu gets "Saved ideas".
 
 **Architecture:**
