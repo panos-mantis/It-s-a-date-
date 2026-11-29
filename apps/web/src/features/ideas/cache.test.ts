@@ -55,3 +55,22 @@ describe('patchIdea', () => {
     expect(qc.getQueryData(savedKeys.list)).toEqual(before.saved);
   });
 });
+
+describe('patchIdea rollback', () => {
+  it('keeps a page loaded between the patch and the rollback', () => {
+    const qc = createTestQueryClient();
+    qc.setQueryData(savedKeys.list, pages([a, b]));
+
+    const rollback = patchIdea(qc, a.id, (i) => ({ ...i, saved: !i.saved, saveCount: 77 }));
+    // "Show more" lands while the request is in flight.
+    qc.setQueryData<Pages>(savedKeys.list, (d) => ({
+      pages: [...d!.pages, { items: [c], page: 2, pageSize: 2, total: 99 }],
+      pageParams: [...d!.pageParams, 2],
+    }));
+
+    rollback();
+
+    expect(items(qc, savedKeys.list)).toEqual([a, b, c]);
+    expect(qc.getQueryData<Pages>(savedKeys.list)?.pages).toHaveLength(2);
+  });
+});

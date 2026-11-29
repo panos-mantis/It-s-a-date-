@@ -3,28 +3,24 @@ import {
   useMutation,
   useQueryClient,
   type InfiniteData,
+  type QueryClient,
 } from '@tanstack/react-query';
 import { PAGE_SIZE_DEFAULT, type IdeaDTO, type Paginated } from '@itsadate/shared';
 import { api, ApiError } from '../../lib/api';
 import { ideaKeys } from '../ideas/api';
-import { patchIdea, savedKeys } from '../ideas/cache';
+import { IDEA_LIST_KEYS, patchIdea, savedKeys } from '../ideas/cache';
 
 export { savedKeys };
 
 type IdeaPage = Paginated<IdeaDTO>;
+type SavedPages = InfiniteData<IdeaPage, number>;
 
 function nextPage(last: IdeaPage): number | undefined {
   return last.page * last.pageSize < last.total ? last.page + 1 : undefined;
 }
 
 export function useSavedIdeas() {
-  return useInfiniteQuery<
-    IdeaPage,
-    ApiError,
-    InfiniteData<IdeaPage, number>,
-    readonly unknown[],
-    number
-  >({
+  return useInfiniteQuery<IdeaPage, ApiError, SavedPages, readonly unknown[], number>({
     queryKey: savedKeys.list,
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) =>
@@ -35,6 +31,17 @@ export function useSavedIdeas() {
     getNextPageParam: nextPage,
   });
 }
+
+/** Lists whose "Show more" is in flight. Cancelling one loses the page, so it is run again. */
+function loadingMore(queryClient: QueryClient) {
+  return IDEA_LIST_KEYS.flatMap((queryKey) =>
+    queryClient.getQueryCache().findAll({ queryKey, fetchStatus: 'fetching' }),
+  ).flatMap((query) => {
+    const meta = query.state.fetchMeta;
+    return meta?.fetchMore ? [{ query, meta }] : [];
+  });
+}
+
 // One burst of taps on an idea shares one rollback point: the cache as it was before the first.
 const bursts = new Map<string, { rollback: () => void; settled: boolean }>();
 
@@ -56,18 +63,21 @@ export function useToggleSave(id: string) {
     },
     onMutate: async ({ save }) => {
       const first = queryClient.isMutating({ mutationKey }) <= 1;
+      const paging = loadingMore(queryClient);
       // A fetch already in flight must not overwrite the optimistic change with older data.
       await Promise.all([
         queryClient.cancelQueries({ queryKey: ideaKeys.detail(id) }),
-        queryClient.cancelQueries({ queryKey: ['ideas', 'list'] }),
-        queryClient.cancelQueries({ queryKey: ideaKeys.mine }),
-        queryClient.cancelQueries({ queryKey: savedKeys.list }),
+        ...IDEA_LIST_KEYS.map((queryKey) => queryClient.cancelQueries({ queryKey })),
       ]);
       const rollback = patchIdea(queryClient, id, (idea) =>
         idea.saved === save
           ? idea
           : { ...idea, saved: save, saveCount: Math.max(0, idea.saveCount + (save ? 1 : -1)) },
       );
+      // The cancelled "Show more" starts again from the changed pages, so its page still arrives.
+      for (const { query, meta } of paging) {
+        void query.fetch(undefined, { meta }).catch(() => undefined);
+      }
       if (first) bursts.set(id, { rollback, settled: false });
       return undefined;
     },
@@ -79,9 +89,7 @@ export function useToggleSave(id: string) {
       if (burst.settled) {
         // An earlier tap did reach the server, so the old snapshot is wrong: ask for the truth.
         void queryClient.invalidateQueries({ queryKey: ideaKeys.detail(id) });
-        void queryClient.invalidateQueries({ queryKey: ['ideas', 'list'] });
-        void queryClient.invalidateQueries({ queryKey: ideaKeys.mine });
-        void queryClient.invalidateQueries({ queryKey: savedKeys.list });
+        for (const queryKey of IDEA_LIST_KEYS) void queryClient.invalidateQueries({ queryKey });
       } else {
         burst.rollback();
       }

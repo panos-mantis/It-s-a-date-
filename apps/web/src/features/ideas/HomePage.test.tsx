@@ -474,6 +474,33 @@ describe('Home hearts', () => {
     expect(await screen.findAllByRole('link', { name: /^Log in to save / })).not.toHaveLength(0);
   });
 
+  it('a heart tap while Show more is loading keeps the new page', async () => {
+    loginAsMaya();
+    ideaStore.set(manyIdeas(30));
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.get('*/api/v1/ideas', async ({ request }) => {
+        if (new URL(request.url).searchParams.get('page') === '2') await held;
+        return undefined;
+      }),
+    );
+    const { user } = renderApp('/');
+    const heart = await screen.findByRole('button', { name: 'Save Idea number 1' });
+
+    await user.click(screen.getByRole('button', { name: 'Show more' }));
+    await user.click(heart);
+    expect(await screen.findByText("Saved. You'll find it on your profile.")).toBeInTheDocument();
+    release();
+
+    expect(await screen.findByRole('link', { name: 'Idea number 30' })).toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(30);
+    expect(screen.getByRole('button', { name: 'Save Idea number 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
   it('has no axe violations with hearts', async () => {
     loginAsMaya();
     const { container } = renderApp('/');
