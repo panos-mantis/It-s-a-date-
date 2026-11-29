@@ -1,4 +1,8 @@
+import { useMemo } from 'react';
+import L from 'leaflet';
+import { MapContainer, Marker, TileLayer } from 'react-leaflet';
 import type { PlaceDTO } from '@itsadate/shared';
+import 'leaflet/dist/leaflet.css';
 
 export interface PlacesMapProps {
   places: PlaceDTO[];
@@ -6,37 +10,97 @@ export interface PlacesMapProps {
   /** Index of the lit place (hovered or focused in the list), or null. */
   active: number | null;
   onActive: (i: number | null) => void;
+  /** Markers at an index at or past this fade out (the phone list shows only the nearest few). */
+  visibleCount?: number;
 }
 
-/**
- * Stub: the figure, the legend and the attribution, with no map. Task 6 replaces the body with
- * Leaflet and keeps this props contract and the default export.
- */
-export default function PlacesMap({ places }: PlacesMapProps) {
+const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+
+const youIcon = L.divIcon({
+  className: '',
+  iconSize: [14, 14],
+  iconAnchor: [7, 7],
+  html: '<span aria-hidden="true" class="block size-3.5 rounded-pill bg-accent-ink ring-2 ring-surface outline outline-2 outline-accent-ink"></span>',
+});
+
+function pinIcon(n: number, active: boolean, faded: boolean) {
+  const classes = [
+    'grid size-6 place-items-center rounded-pill bg-fg text-xs font-semibold leading-none text-surface',
+    'motion-safe:transition-opacity',
+    active ? 'ring-2 ring-surface outline outline-2 outline-fg' : 'ring-2 ring-surface',
+    faded ? 'opacity-40' : '',
+  ].join(' ');
+  return L.divIcon({
+    className: '',
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
+    html: `<span aria-hidden="true" class="${classes}" ${active ? 'data-active="true"' : ''} ${faded ? 'data-faded="true"' : ''}>${n}</span>`,
+  });
+}
+
+export default function PlacesMap({
+  places,
+  origin,
+  active,
+  onActive,
+  visibleCount = Infinity,
+}: PlacesMapProps) {
+  const bounds = useMemo(
+    () =>
+      L.latLngBounds([
+        [origin.lat, origin.lng],
+        ...places.map((p): [number, number] => [p.lat, p.lng]),
+      ]),
+    [places, origin.lat, origin.lng],
+  );
+  const reduceMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   return (
     <figure
-      aria-label={`Map of the ${places.length} nearby places, numbered as in the list`}
+      aria-label="Map of the places in the list"
       className="relative m-0 aspect-[4/3] overflow-hidden rounded-lg border border-border bg-surface-sunk"
     >
-      <span className="absolute left-3 top-3 inline-flex items-center gap-2 rounded-pill bg-overlay px-3 py-1 text-xs font-semibold shadow-raised">
+      <MapContainer
+        bounds={bounds}
+        boundsOptions={{ padding: [32, 32] }}
+        scrollWheelZoom={false}
+        zoomAnimation={!reduceMotion}
+        fadeAnimation={!reduceMotion}
+        markerZoomAnimation={!reduceMotion}
+        className="absolute inset-0 size-full bg-surface-sunk"
+      >
+        <TileLayer url={TILE_URL} attribution={ATTRIBUTION} maxZoom={19} />
+        <Marker
+          position={[origin.lat, origin.lng]}
+          icon={youIcon}
+          interactive={false}
+          keyboard={false}
+        />
+        {places.map((place, i) => (
+          <Marker
+            key={`${place.name}-${place.lat}-${place.lng}`}
+            position={[place.lat, place.lng]}
+            icon={pinIcon(i + 1, active === i, i >= visibleCount)}
+            zIndexOffset={active === i ? 1000 : 0}
+            keyboard={false}
+            eventHandlers={{
+              mouseover: () => onActive(i),
+              mouseout: () => onActive(null),
+            }}
+          />
+        ))}
+      </MapContainer>
+      <span className="pointer-events-none absolute left-3 top-3 z-[1000] inline-flex items-center gap-2 rounded-pill bg-overlay px-3 py-1 text-xs font-semibold shadow-raised">
         <span
           aria-hidden="true"
           className="size-3 rounded-pill bg-accent-ink ring-2 ring-surface outline outline-2 outline-accent-ink"
         />
         You are here
       </span>
-      <figcaption className="absolute bottom-0 right-0 rounded-tl-sm bg-overlay px-2.5 py-1 text-xs text-fg">
-        ©{' '}
-        <a
-          href="https://www.openstreetmap.org/copyright"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-accent-ink underline"
-        >
-          OpenStreetMap
-        </a>{' '}
-        contributors
-      </figcaption>
     </figure>
   );
 }
