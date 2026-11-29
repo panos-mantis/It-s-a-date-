@@ -8,8 +8,7 @@ import { ideaMeta } from '../../lib/labels';
 import { tagIcon } from '../../lib/tag-icons';
 import { useShowMore } from '../../lib/use-show-more';
 import { useMyIdeas } from '../ideas/api';
-
-const grid = 'grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4';
+import { ideaGridClasses } from '../ideas/IdeaGrid';
 
 function statusLine(idea: IdeaDTO): string {
   if (idea.status === 'pending') return 'Waiting for review';
@@ -67,7 +66,7 @@ export function YourIdeasTab() {
         <p role="status" className="mb-4 text-sm text-muted">
           Loading your ideas…
         </p>
-        <div className={grid}>
+        <div className={ideaGridClasses}>
           {Array.from({ length: 4 }, (_, i) => (
             <div key={i} className={i >= 2 ? 'hidden lg:block' : undefined}>
               <CardSkeleton />
@@ -107,7 +106,7 @@ export function YourIdeasTab() {
   } else {
     body = (
       <>
-        <div className={grid}>
+        <div className={ideaGridClasses}>
           {items.map((idea) => (
             <MyIdeaCard key={idea.id} idea={idea} />
           ))}
