@@ -40,6 +40,16 @@ export const envSchema = z
       .default('info'),
     DNS_SERVERS: z.preprocess(emptyToUndef, csv.optional()),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(20),
+    OVERPASS_URL: z.preprocess(
+      emptyToUndef,
+      z.url().default('https://overpass-api.de/api/interpreter'),
+    ),
+    NOMINATIM_URL: z.preprocess(
+      emptyToUndef,
+      z.url().default('https://nominatim.openstreetmap.org'),
+    ),
+    OSM_USER_AGENT: z.preprocess(emptyToUndef, z.string().default('ItsADate/1.0')),
+    PLACES_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(30),
     CLOUDINARY_CLOUD_NAME: z.preprocess(emptyToUndef, z.string().optional()),
   })
   .superRefine((env, ctx) => {
