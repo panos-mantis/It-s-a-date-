@@ -1,6 +1,6 @@
 import type { IdeaDTO } from '@itsadate/shared';
 import { Heart } from 'lucide-react';
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useToast } from '../../components/ui';
 import { cn } from '../../lib/cn';
@@ -32,6 +32,7 @@ export function SaveButton({ idea, variant, onToggle }: Props) {
   const toggle = useToggleSave(idea.id);
   const { pathname, search, hash } = useLocation();
   const descId = useId();
+  const inFlight = useRef(false);
   const className = cn(base, shapes[variant]);
 
   const heart = (filled: boolean) => {
@@ -71,12 +72,17 @@ export function SaveButton({ idea, variant, onToggle }: Props) {
   const description = variant === 'pill' ? peopleSaved(idea.saveCount) : null;
 
   function click() {
-    if (toggle.isPending) return;
     const next = !idea.saved;
     if (onToggle) {
+      // The parent owns the request and its toasts, so the button can't tell when it settles;
+      // no guard here (SavedTab hides the card on the first click anyway).
       onToggle(next);
       return;
     }
+    // `toggle.isPending` comes from the last render: two clicks before a re-render would both
+    // pass it with the same stale `idea.saved`. The ref is set synchronously.
+    if (inFlight.current) return;
+    inFlight.current = true;
     toggle.mutate(
       { save: next },
       {
@@ -85,6 +91,9 @@ export function SaveButton({ idea, variant, onToggle }: Props) {
             ? toast.show("Saved. You'll find it on your profile.", { tone: 'success' })
             : toast.show('Removed from your saved ideas.', { tone: 'info' }),
         onError: () => toast.show("We couldn't save that. Try again.", { tone: 'error' }),
+        onSettled: () => {
+          inFlight.current = false;
+        },
       },
     );
   }

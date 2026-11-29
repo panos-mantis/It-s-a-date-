@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { http } from 'msw';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -115,6 +115,46 @@ describe('SaveButton', () => {
     await screen.findByText("Saved. You'll find it on your profile.");
     expect(calls).toBe(1);
     expect(button).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('two clicks before React re-renders still send one request', async () => {
+    // A slow machine can deliver both clicks of a double click before the first one's pending
+    // state renders. One act() holds back every render until both clicks are in.
+    loginAsMaya();
+    let calls = 0;
+    server.use(
+      http.put('*/api/v1/ideas/:id/save', () => {
+        calls += 1;
+      }),
+      http.delete('*/api/v1/ideas/:id/save', () => {
+        calls += 1;
+      }),
+    );
+    renderButton();
+    const button = await screen.findByRole('button', { name: `Save ${golden.title}` });
+    act(() => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+    await screen.findByText("Saved. You'll find it on your profile.");
+    await waitFor(() => expect(button).toHaveAttribute('aria-pressed', 'true'));
+    // Give a second request, had one been sent, time to land and toast.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(calls).toBe(1);
+    expect(screen.getAllByText("Saved. You'll find it on your profile.")).toHaveLength(1);
+  });
+
+  it('after a save settles, the next click goes through', async () => {
+    loginAsMaya();
+    const { user } = renderButton();
+    const button = await screen.findByRole('button', { name: `Save ${golden.title}` });
+    act(() => {
+      fireEvent.click(button);
+    });
+    await screen.findByText("Saved. You'll find it on your profile.");
+    await user.click(button);
+    expect(await screen.findByText('Removed from your saved ideas.')).toBeInTheDocument();
+    expect(button).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('logged out it is a link', async () => {
