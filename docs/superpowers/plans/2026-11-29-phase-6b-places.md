@@ -2,6 +2,66 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+## Status (2026-11-30): read this first if you're picking the phase up
+
+**Phase 6b is in progress on `phase-6b-places`.** It branched from `modernize` at `3fea3cd`, before 6a merged. Tasks 1–5 are done and reviewed. Task 6 is built and its first fix round is committed, but that fix hasn't had its re-review yet. Task 7 hasn't started.
+
+- **Ledger:** `.superpowers/sdd/2026-11-29-phase-6b-places/progress.md`. It's git-ignored and exists only on this machine. It holds:
+  - the pre-flight scan
+  - every ruling
+  - every deferred minor finding, with one `Task N: minor (deferred)` line each
+  - the task briefs, reports and review packages
+- **Execution method (the owner's choice):** agent per task, through superpowers:subagent-driven-development. Use `itsadate-api` or `itsadate-web` to implement and `itsadate-reviewer` to review, and the most capable model for the final review.
+- **Why it stopped:** the subagents hit the account's 5-hour usage limit mid-session.
+
+### Commits so far
+- Plan: `0fd8d94`.
+- Task 1, the pure helpers: `ccbd741`.
+- Task 2, `GET /places`: `22c276b`.
+- Task 3, `GET /places/geocode`: `6bfcb84`. It also made the Nominatim gate injectable, through `createNominatimGate({ gapMs, sleep, now })`, and added warn-level upstream logs that carry no coordinates.
+- Task 4, the web data layer: `719680b`, plus a stronger 502 no-retry test in `c4aea1a`.
+- Task 5, `PlacesPanel`, `PlaceList` and `LocationForm`: `b67bfd0`.
+- Task 6, the Leaflet map: `7f4084e`, plus fix round 1 in `ca3992c`.
+  - `7f4084e` pins leaflet 1.9.4, react-leaflet 5.0.0 and @types/leaflet 1.9.22. Leaflet loads in its own lazy chunk, `PlacesMap-*.js`, about 155 kB (45 kB gzipped).
+  - `ca3992c` caches the marker icons so a hover rebuilds at most two markers. It moves the zoom control to the top right and makes its buttons 44px, gives the attribution link a 44px hit area, and adds the index to each marker's key.
+
+### Pick up here
+1. **Run the scoped re-review of Task 6 fix round 1**, range `7f4084e..ca3992c`. Use the skill's `re-review-prompt.md`, and get the diff with `scripts/review-package <plan> 7f4084e ca3992c`. The two findings under check are at the end of `task-6-report.md`: the icons rebuilt on every render, and the legend over the 30px zoom control. If it comes back clean, log Task 6 as complete in the ledger.
+2. **Rebase onto `modernize`.** 6a merged there (PR #8, `cb8a96b`). Expect conflicts in `apps/web/src/features/ideas/IdeaDetailPage.tsx` (6a added the heart pill and `RatingPanel`; 6b added `PlacesPanel` and "Plan it at home"), in `apps/web/src/test/msw/handlers.ts` (both spread in new handlers), and in the docs. Keep both sides, then run `npm run ci`.
+   - Do the 6a CI-race fix (START-HERE, step 3) first, so the rebased branch is green.
+   - Saved hearts are ink now, not coral, so "Find places near me" is still Idea detail's one coral fill.
+3. **Run the final whole-branch review** on the most capable model, over `3fea3cd` (or the new merge base)..HEAD. Point it at the ledger's deferred-minor and `Ruling:` lines. Then do one fix wave and one scoped re-review.
+4. **Do Task 7 (below).**
+   - **Real-API check:** this PC has no desktop browser. Drive the cached headless shell over CDP, as the 6a check did, with geolocation emulation and permission overrides. The 6a scripts are in the old session scratchpad, and `.superpowers/sdd/2026-11-29-phase-6a-ratings-saves/task-7-realapi-report.md` describes the approach.
+   - **What only screenshots can confirm:** the map tiles, the bounds fit, the 44px controls, and where the legend and attribution sit. jsdom can't lay Leaflet out.
+   - **Wrap-up:** run the design critique, do a polish pass, update the docs, and open the PR.
+
+### Rulings so far (details in the ledger)
+- **Main checkout:** we work in the main checkout, not a worktree, because Task 7 needs `apps/api/.env`.
+- **Nominatim gate:** it is module-level, one per process, with an injectable sleep and clock.
+- **Real-API check:** it uses the headless shell over CDP, not a desktop browser.
+- **`out center tags 200`:** we keep it. Overpass caps the results before our sort by distance. If dense cities miss nearby places, raise the cap.
+- **Places layout (a plan conflict):** results open in place in the right column's card, with a 4:3 map above the list. They sit side by side only when the card is at least 42rem wide, through a container query.
+  - The plan's "side by side inside the right column" can't fit in that roughly 450px column.
+  - HANDOFF R15 says the card expands in place.
+  - This is flagged for the owner. The alternative is a full-width panel below the article.
+- **The fast 3 → 10 km test:** it runs as found at 3 km, then a slow 5 km, then 10 km, because the radius toggle only exists once results show.
+
+### Open owner decisions (add to the PR)
+1. **Places layout:** keep it in the right column (what's built), or make it a full-width panel below the article.
+2. **New copy not in the screens:**
+   - The form heading "Search by city or postcode" (when the form opens without a denial).
+   - "Enter a city or postcode."
+   - "Enter at least 2 characters."
+   - "Searching within N km…"
+   - The waiting card's accessible name, "Places near you".
+3. **Contact for `OSM_USER_AGENT`:** a contact URL or email for production. OSM policy asks for one; the default is plain `ItsADate/1.0`.
+
+### For Phase 7
+- **New Render env vars:** `OVERPASS_URL`, `NOMINATIM_URL`, `OSM_USER_AGENT` (with the contact) and `PLACES_RATE_LIMIT_MAX`.
+- **Rate limit:** `TRUST_PROXY` matters for the places rate limit too.
+- **OSM usage policies:** follow the tile and Nominatim policies, which cover the User-Agent, the 1 request per second limit, the attribution and caching.
+
 **Goal:** On an idea's page, "Find places near me" finds real places that match the idea's place type, from OpenStreetMap, near the browser's location or near a typed city or postcode. It shows them as a numbered list and a Leaflet map.
 
 **Architecture:**

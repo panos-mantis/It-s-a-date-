@@ -1,14 +1,14 @@
 # START HERE — resuming the It's a Date modernization
 
-Last updated: 2026-11-29 (Phases 2–5 merged; 6a done, PR open). Read this first in a new session, then the files it points to.
+Last updated: 2026-12-11 (Phases 2–6a merged; 6a CI fix in PR #9; 6b in progress on `phase-6b-places`). Read this first in a new session, then the files it points to.
 
 ## How to resume
 
-1. Open the folder `C:\Users\manti\Desktop\its-a-date` in VS Code and start a **new** Claude Code conversation.
-2. Phases 2–5 are merged into `modernize` (PRs #4–#7). Phase 5's Status section, at the top of `docs/superpowers/plans/2026-11-26-phase-5-pages.md`, lists the owner decisions that are still open.
-3. **Phase 6a (ratings and saves) is done.** Its PR into `modernize` is open, from branch `phase-6a-ratings-saves`. Its Status section, at the top of `docs/superpowers/plans/2026-11-29-phase-6a-ratings-saves.md`, lists the open owner decisions and the notes for Phase 7.
-4. **Next:** Phase 6b (nearby places). Its plan is written: `docs/superpowers/plans/2026-11-29-phase-6b-places.md`, branch `phase-6b-places` from `modernize`. 6a and 6b both edit `IdeaDetailPage.tsx`, `src/test/msw/handlers.ts` and these docs, so whichever PR merges second rebases.
-5. Each phase ends with its own PR into `modernize`.
+1. Open the folder `C:\Users\manti\Desktop\its-a-date` in VS Code and start a **new** Claude Code conversation. Work in this main checkout, not a git worktree: the 6b real-API check needs `apps/api/.env`, which only this folder has.
+2. Phases 2–6a are merged into `modernize` (PRs #4–#8). PR #8 (6a, ratings and saves) merged at `cb8a96b` on 2026-11-29, with its CI red.
+3. **The 6a CI fix is PR #9**, from `fix-6a-ci-races`. It fixes the double-click save race and the failed-rating star reset, and adds fixed-width toasts and coral stars. On 2026-12-11 the save guard was rebuilt so it never depends on a render: a double click's second click is ignored by `event.detail`, an in-flight save is seen through `queryClient.isMutating`, and the next state is read from the query cache. The owner merges it once CI is green.
+4. **Phase 6b (nearby places)** is rebased onto `modernize`. Its plan, `docs/superpowers/plans/2026-11-29-phase-6b-places.md`, starts with a Status section that says where to pick up: the final whole-branch review, the Overpass fallback, the attribution hit-area fix, then Task 7.
+5. Each phase ends with its own PR into `modernize`. Never merge a PR yourself: the owner merges.
 
 **Hand-off notes from Phase 6a, for Phase 7**
 - The new Save index needs `syncIndexes()` on deploy, because `autoIndex` is off.
