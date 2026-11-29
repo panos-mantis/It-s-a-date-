@@ -6,6 +6,7 @@ import { useMe } from '../../features/auth/api';
 import { cn } from '../../lib/cn';
 import { paths } from '../paths';
 import { AccountMenu } from './AccountMenu';
+import { useProfileCurrent } from './profile-current';
 
 // The current header link: a 2px text-colour underline 6px below the text.
 const current =
@@ -16,6 +17,7 @@ const navButton = (variant: 'ghost' | 'secondary', extra?: string) =>
 
 export function Header() {
   const me = useMe();
+  const ideasCurrent = useProfileCurrent('ideas');
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -50,9 +52,13 @@ export function Header() {
         </Link>
         <div className="flex items-center gap-0.5 sm:gap-2">
           {me.data && (
-            <NavLink to={paths.profile} end className={navButton('ghost', 'max-sm:hidden')}>
+            <Link
+              to={paths.profile}
+              aria-current={ideasCurrent}
+              className={navButton('ghost', 'max-sm:hidden')}
+            >
               Your ideas
-            </NavLink>
+            </Link>
           )}
           <NavLink
             to={paths.share}

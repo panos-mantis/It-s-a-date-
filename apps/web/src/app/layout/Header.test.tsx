@@ -80,7 +80,10 @@ describe('Header', () => {
     const first = renderApp('/');
     await first.user.click(await menuButton());
     const firstMenu = within(screen.getByRole('group', { name: 'Your account' }));
-    expect(firstMenu.getByRole('link', { name: 'Your ideas' })).toHaveAttribute('href', '/profile');
+    expect(firstMenu.getByRole('link', { name: 'Your ideas' })).toHaveAttribute(
+      'href',
+      '/profile#ideas',
+    );
     expect(firstMenu.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
     first.unmount();
 
@@ -127,14 +130,53 @@ describe('Header', () => {
     );
   });
 
-  it('menu has no Saved ideas item', async () => {
+  it('account menu order and the Saved ideas link', async () => {
     login('admin');
     const { user } = renderApp('/');
     await user.click(await menuButton());
     const menu = within(screen.getByRole('group', { name: 'Your account' }));
-    expect(menu.queryByText('Saved ideas')).not.toBeInTheDocument();
-    expect(menu.getAllByRole('link').map((l) => l.textContent)).toEqual(['Your ideas', 'Admin']);
+    expect(menu.getAllByRole('link').map((l) => l.textContent)).toEqual([
+      'Your ideas',
+      'Saved ideas',
+      'Admin',
+    ]);
+    expect(menu.getByRole('link', { name: 'Your ideas' })).toHaveAttribute(
+      'href',
+      '/profile#ideas',
+    );
+    expect(menu.getByRole('link', { name: 'Saved ideas' })).toHaveAttribute(
+      'href',
+      '/profile#saved',
+    );
     expect(menu.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
+  });
+
+  it('current mark follows the hash', async () => {
+    login();
+    const { user, router } = renderApp('/profile#saved');
+    const header = await screen.findByRole('banner');
+    const headerLink = await within(header).findByRole('link', { name: 'Your ideas' });
+    expect(headerLink).not.toHaveAttribute('aria-current');
+    await user.click(await menuButton());
+    const menu = within(screen.getByRole('group', { name: 'Your account' }));
+    expect(menu.getByRole('link', { name: 'Saved ideas' })).toHaveAttribute('aria-current', 'page');
+    expect(menu.getByRole('link', { name: 'Your ideas' })).not.toHaveAttribute('aria-current');
+    await user.click(menu.getByRole('link', { name: 'Your ideas' }));
+    await waitFor(() => expect(router.state.location.hash).toBe('#ideas'));
+    expect(headerLink).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('a bare /profile counts as #ideas', async () => {
+    login();
+    const { user } = renderApp('/profile');
+    const header = await screen.findByRole('banner');
+    expect(await within(header).findByRole('link', { name: 'Your ideas' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await user.click(await menuButton());
+    const menu = within(screen.getByRole('group', { name: 'Your account' }));
+    expect(menu.getByRole('link', { name: 'Your ideas' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('menu closes when an item is picked', async () => {

@@ -1,10 +1,11 @@
 import type { UserDTO } from '@itsadate/shared';
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { NavLink, useNavigate } from 'react-router';
+import { Link, NavLink, useNavigate } from 'react-router';
 import { useToast } from '../../components/ui';
 import { useLogout } from '../../features/auth/api';
 import { paths } from '../paths';
+import { useProfileCurrent } from './profile-current';
 
 const itemClasses =
   'block w-full rounded-sm px-3 py-2.5 text-left text-sm font-medium text-fg cursor-pointer hover:bg-surface-sunk ' +
@@ -18,6 +19,8 @@ export function AccountMenu({ user }: { user: UserDTO }) {
   const navigate = useNavigate();
   const toast = useToast();
   const logout = useLogout({ beforeClear: () => void navigate(paths.home) });
+  const ideasCurrent = useProfileCurrent('ideas');
+  const savedCurrent = useProfileCurrent('saved');
   const firstName = user.name.trim().split(/\s+/)[0] ?? user.name;
   const initial = (firstName[0] ?? '?').toUpperCase();
 
@@ -83,9 +86,22 @@ export function AccountMenu({ user }: { user: UserDTO }) {
           aria-label="Your account"
           className="absolute right-0 top-full z-20 mt-2 flex w-48 flex-col gap-1 rounded-md border border-border bg-surface p-2 shadow-raised"
         >
-          <NavLink to={paths.profile} end className={itemClasses} onClick={() => setOpen(false)}>
+          <Link
+            to={`${paths.profile}#ideas`}
+            aria-current={ideasCurrent}
+            className={itemClasses}
+            onClick={() => setOpen(false)}
+          >
             Your ideas
-          </NavLink>
+          </Link>
+          <Link
+            to={`${paths.profile}#saved`}
+            aria-current={savedCurrent}
+            className={itemClasses}
+            onClick={() => setOpen(false)}
+          >
+            Saved ideas
+          </Link>
           {user.role === 'admin' && (
             <NavLink to={paths.admin} end className={itemClasses} onClick={() => setOpen(false)}>
               Admin
