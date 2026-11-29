@@ -71,3 +71,28 @@ describe('PlacesMap', () => {
     expect(faded.map((m) => m.textContent)).toEqual(['6', '7']);
   });
 });
+
+describe('PlacesMap stability and controls', () => {
+  it('keeps the DOM nodes of markers whose state did not change when the active pin moves', () => {
+    const { container, rerender } = render(
+      <PlacesMap places={places} origin={origin} active={null} onActive={() => {}} />,
+    );
+    const inner = () => markers(container).map((m) => m.firstElementChild);
+    const before = inner();
+    rerender(<PlacesMap places={places} origin={origin} active={2} onActive={() => {}} />);
+    const after = inner();
+    const changed = before.filter((node, i) => after[i] !== node);
+    expect(changed).toHaveLength(1);
+    expect(changed[0]!.textContent).toBe('3');
+  });
+
+  it('puts the zoom control top right, away from the legend', () => {
+    const { container } = render(
+      <PlacesMap places={places} origin={origin} active={null} onActive={() => {}} />,
+    );
+    expect(
+      container.querySelector('.leaflet-top.leaflet-right .leaflet-control-zoom'),
+    ).not.toBeNull();
+    expect(container.querySelector('.leaflet-top.leaflet-left .leaflet-control-zoom')).toBeNull();
+  });
+});

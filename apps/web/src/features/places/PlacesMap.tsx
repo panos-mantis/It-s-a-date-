@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import L from 'leaflet';
-import { MapContainer, Marker, TileLayer } from 'react-leaflet';
+import { MapContainer, Marker, TileLayer, ZoomControl } from 'react-leaflet';
 import type { PlaceDTO } from '@itsadate/shared';
 import 'leaflet/dist/leaflet.css';
+import './PlacesMap.css';
 
 export interface PlacesMapProps {
   places: PlaceDTO[];
@@ -25,19 +26,27 @@ const youIcon = L.divIcon({
   html: '<span aria-hidden="true" class="block size-3.5 rounded-pill bg-accent-ink ring-2 ring-surface outline outline-2 outline-accent-ink"></span>',
 });
 
+const iconCache = new Map<string, L.DivIcon>();
+
+/** One icon per state, so an unchanged marker keeps its DOM node when another pin is hovered. */
 function pinIcon(n: number, active: boolean, faded: boolean) {
+  const key = `${n}|${active}|${faded}`;
+  const cached = iconCache.get(key);
+  if (cached) return cached;
   const classes = [
     'grid size-6 place-items-center rounded-pill bg-fg text-xs font-semibold leading-none text-surface',
     'motion-safe:transition-opacity',
     active ? 'ring-2 ring-surface outline outline-2 outline-fg' : 'ring-2 ring-surface',
     faded ? 'opacity-40' : '',
   ].join(' ');
-  return L.divIcon({
+  const icon = L.divIcon({
     className: '',
     iconSize: [24, 24],
     iconAnchor: [12, 12],
     html: `<span aria-hidden="true" class="${classes}" ${active ? 'data-active="true"' : ''} ${faded ? 'data-faded="true"' : ''}>${n}</span>`,
   });
+  iconCache.set(key, icon);
+  return icon;
 }
 
 export default function PlacesMap({
@@ -68,11 +77,13 @@ export default function PlacesMap({
         bounds={bounds}
         boundsOptions={{ padding: [32, 32] }}
         scrollWheelZoom={false}
+        zoomControl={false}
         zoomAnimation={!reduceMotion}
         fadeAnimation={!reduceMotion}
         markerZoomAnimation={!reduceMotion}
         className="absolute inset-0 size-full bg-surface-sunk"
       >
+        <ZoomControl position="topright" />
         <TileLayer url={TILE_URL} attribution={ATTRIBUTION} maxZoom={19} />
         <Marker
           position={[origin.lat, origin.lng]}
@@ -82,7 +93,7 @@ export default function PlacesMap({
         />
         {places.map((place, i) => (
           <Marker
-            key={`${place.name}-${place.lat}-${place.lng}`}
+            key={`${i}-${place.name}-${place.lat}-${place.lng}`}
             position={[place.lat, place.lng]}
             icon={pinIcon(i + 1, active === i, i >= visibleCount)}
             zIndexOffset={active === i ? 1000 : 0}
