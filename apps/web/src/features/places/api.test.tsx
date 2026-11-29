@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -48,7 +49,12 @@ describe('usePlaces', () => {
         );
       }),
     );
-    const { result } = renderHook(() => usePlaces(q), { wrapper });
+    // No `retry` default here (createTestQueryClient turns retries off, which would hide a regression).
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retryDelay: 1 } } });
+    const retryWrapper = ({ children }: { children: ReactNode }) => (
+      <AppProviders queryClient={queryClient}>{children}</AppProviders>
+    );
+    const { result } = renderHook(() => usePlaces(q), { wrapper: retryWrapper });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error).toBeInstanceOf(ApiError);
     expect(result.current.error?.status).toBe(502);
