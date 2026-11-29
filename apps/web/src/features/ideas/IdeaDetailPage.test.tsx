@@ -175,4 +175,15 @@ describe('Detail save heart', () => {
     await screen.findByRole('button', { name: `Save ${golden.title}` });
     await expectNoAxeViolations(container);
   });
+
+  it('shows the rating panel after the description', async () => {
+    loginAsMayaWithUnsavedGolden();
+    renderApp(`/ideas/${golden.id}`);
+    expect(await screen.findByRole('group', { name: 'Your rating' })).toBeInTheDocument();
+  });
+
+  it('logged out the page offers "Log in to rate"', async () => {
+    renderApp(`/ideas/${golden.id}`);
+    expect(await screen.findByRole('link', { name: 'Log in to rate' })).toBeInTheDocument();
+  });
 });

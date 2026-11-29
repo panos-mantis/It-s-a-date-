@@ -8,6 +8,7 @@ import { formatDate } from '../../lib/dates';
 import { ideaMeta } from '../../lib/labels';
 import { tagIcon } from '../../lib/tag-icons';
 import { useIdea } from './api';
+import { RatingPanel } from '../ratings/RatingPanel';
 import { SaveButton } from '../saves/SaveButton';
 import { BackLink } from './BackLink';
 
@@ -121,6 +122,8 @@ function Detail({ idea }: { idea: IdeaDTO }) {
               </p>
             ))}
           </section>
+
+          <RatingPanel idea={idea} />
         </div>
       </article>
     </>

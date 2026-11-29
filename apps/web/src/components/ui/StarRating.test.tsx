@@ -37,25 +37,123 @@ describe('StarRating', () => {
     expect(screen.getByText('No ratings yet. Be the first.')).toBeInTheDocument();
   });
 
-  it('input: picking 4 stars calls onChange(4)', async () => {
-    const onChange = vi.fn();
-    render(<StarRatingInput value={null} onChange={onChange} />);
-    await userEvent.setup().click(screen.getByLabelText('4 stars'));
-    expect(onChange).toHaveBeenCalledWith(4);
-  });
+  describe('StarRatingInput', () => {
+    const props = { legend: 'Rate this idea', note: 'Pick a star to rate it.' };
 
-  it('input: arrow keys move the choice', async () => {
-    const onChange = vi.fn();
-    const user = userEvent.setup();
-    render(<StarRatingInput value={3} onChange={onChange} />);
-    screen.getByLabelText('3 stars').focus();
-    await user.keyboard('{ArrowRight}');
-    expect(onChange).toHaveBeenCalledWith(4);
-  });
+    it('a click commits once with that value', async () => {
+      const onCommit = vi.fn();
+      render(<StarRatingInput value={null} onCommit={onCommit} {...props} />);
+      await userEvent.setup().click(screen.getByLabelText('4 stars'));
+      expect(onCommit).toHaveBeenCalledTimes(1);
+      expect(onCommit).toHaveBeenCalledWith(4);
+    });
 
-  it('input: has a "Your rating" group', () => {
-    render(<StarRatingInput value={null} onChange={() => {}} />);
-    expect(screen.getByRole('group', { name: 'Your rating' })).toBeInTheDocument();
+    it('arrow keys from 1 to 5 commit nothing, then Enter commits 5 once', async () => {
+      const onCommit = vi.fn();
+      const user = userEvent.setup();
+      render(<StarRatingInput value={null} onCommit={onCommit} {...props} />);
+      screen.getByLabelText('1 star').focus();
+      await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}');
+      expect(screen.getByLabelText('5 stars')).toBeChecked();
+      expect(onCommit).not.toHaveBeenCalled();
+      await user.keyboard('{Enter}');
+      expect(onCommit).toHaveBeenCalledTimes(1);
+      expect(onCommit).toHaveBeenCalledWith(5);
+    });
+
+    it('Space commits the shown value', async () => {
+      const onCommit = vi.fn();
+      const user = userEvent.setup();
+      render(<StarRatingInput value={2} onCommit={onCommit} {...props} />);
+      screen.getByLabelText('2 stars').focus();
+      await user.keyboard('{ArrowRight}');
+      await user.keyboard(' ');
+      expect(onCommit).toHaveBeenCalledTimes(1);
+      expect(onCommit).toHaveBeenCalledWith(3);
+    });
+
+    it('Tab out after arrowing commits the shown value once', async () => {
+      const onCommit = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <>
+          <StarRatingInput value={2} onCommit={onCommit} {...props} />
+          <button type="button">After</button>
+        </>,
+      );
+      screen.getByLabelText('2 stars').focus();
+      await user.keyboard('{ArrowRight}{ArrowRight}');
+      expect(onCommit).not.toHaveBeenCalled();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+      expect(onCommit).toHaveBeenCalledTimes(1);
+      expect(onCommit).toHaveBeenCalledWith(4);
+    });
+
+    it('Tab out without a change commits nothing', async () => {
+      const onCommit = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <>
+          <StarRatingInput value={2} onCommit={onCommit} {...props} />
+          <button type="button">After</button>
+        </>,
+      );
+      screen.getByLabelText('2 stars').focus();
+      await user.tab();
+      expect(onCommit).not.toHaveBeenCalled();
+    });
+
+    it('arrowing back to the saved value and leaving commits nothing', async () => {
+      const onCommit = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <>
+          <StarRatingInput value={2} onCommit={onCommit} {...props} />
+          <button type="button">After</button>
+        </>,
+      );
+      screen.getByLabelText('2 stars').focus();
+      await user.keyboard('{ArrowRight}{ArrowLeft}');
+      await user.tab();
+      expect(onCommit).not.toHaveBeenCalled();
+    });
+
+    it('while busy the stars stay focusable and keep the pending value', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(<StarRatingInput value={null} onCommit={() => {}} {...props} />);
+      await user.click(screen.getByLabelText('3 stars'));
+      rerender(<StarRatingInput value={null} busy onCommit={() => {}} {...props} />);
+      for (const star of screen.getAllByRole('radio')) expect(star).toBeEnabled();
+      expect(screen.getByLabelText('3 stars')).toBeChecked();
+      screen.getByLabelText('3 stars').focus();
+      expect(screen.getByLabelText('3 stars')).toHaveFocus();
+    });
+
+    it('shows the old value again once a save fails', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(<StarRatingInput value={2} onCommit={() => {}} {...props} />);
+      await user.click(screen.getByLabelText('5 stars'));
+      expect(screen.getByLabelText('5 stars')).toBeChecked();
+      rerender(<StarRatingInput value={2} busy onCommit={() => {}} {...props} />);
+      rerender(<StarRatingInput value={2} onCommit={() => {}} {...props} />);
+      expect(screen.getByLabelText('2 stars')).toBeChecked();
+    });
+
+    it('empty stars use text-muted', () => {
+      const { container } = render(<StarRatingInput value={2} onCommit={() => {}} {...props} />);
+      const stars = container.querySelectorAll('svg');
+      expect(stars).toHaveLength(5);
+      expect(stars[0]).toHaveClass('text-fg');
+      expect(stars[4]).toHaveClass('text-muted');
+      expect(stars[4]).not.toHaveClass('text-border');
+    });
+
+    it('names the group by its legend and describes it with the note', () => {
+      render(<StarRatingInput value={null} onCommit={() => {}} {...props} />);
+      const group = screen.getByRole('group', { name: 'Rate this idea' });
+      expect(group).toHaveAccessibleDescription('Pick a star to rate it.');
+    });
   });
 
   it('has no axe violations', async () => {
@@ -63,7 +161,12 @@ describe('StarRating', () => {
       <div>
         <StarRating value={4.6} count={128} />
         <StarRating value={0} count={0} format="detail" />
-        <StarRatingInput value={2} onChange={() => {}} />
+        <StarRatingInput
+          value={2}
+          onCommit={() => {}}
+          legend="Your rating"
+          note="Pick a star to change it."
+        />
       </div>,
     );
     await expectNoAxeViolations(container);
