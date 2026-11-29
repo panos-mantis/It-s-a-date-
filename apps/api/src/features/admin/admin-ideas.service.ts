@@ -35,7 +35,9 @@ export const adminIdeasService = {
   },
 
   async remove(id: string): Promise<void> {
-    if (!(await ideasRepository.remove(id))) throw notFound('Idea not found');
+    if (!(await ideasRepository.findById(id))) throw notFound('Idea not found');
+    // Children first: a failure here leaves the idea in place, never orphans.
     await Promise.all([ratingsRepository.deleteForIdea(id), savesRepository.deleteForIdea(id)]);
+    if (!(await ideasRepository.remove(id))) throw notFound('Idea not found');
   },
 };

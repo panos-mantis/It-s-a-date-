@@ -74,6 +74,15 @@ export const ideasRepository = {
     return doc as unknown as PopulatedIdea | null;
   },
 
+  async findByIds(ids: string[]): Promise<PopulatedIdea[]> {
+    if (ids.length === 0) return [];
+    const docs = await IdeaModel.find({ _id: { $in: ids } })
+      .populate('tags')
+      .populate('creator', 'name')
+      .exec();
+    return docs as unknown as PopulatedIdea[];
+  },
+
   create(attrs: Partial<IIdea>): Promise<IdeaDoc> {
     return IdeaModel.create(attrs);
   },

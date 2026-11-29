@@ -1,14 +1,16 @@
 import { Types } from 'mongoose';
 import request from 'supertest';
 import type { IdeaDTO, Paginated } from '@itsadate/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
+import { IdeaModel } from '../../models/idea.js';
 import { RatingModel } from '../../models/rating.js';
 import { SaveModel } from '../../models/save.js';
 import { createTestUser } from '../../test/auth.js';
 import { useTestDb } from '../../test/db.js';
 import { testEnv } from '../../test/env.js';
 import { createTestIdea, createTestTag } from '../../test/factories.js';
+import { savesRepository } from '../saves/saves.repository.js';
 
 useTestDb();
 
@@ -131,6 +133,22 @@ describe('admin ideas', () => {
     expect(await SaveModel.countDocuments({ idea: idea._id })).toBe(0);
     expect((await request(app).delete(url).set('Cookie', admin)).status).toBe(404);
     expect((await request(app).delete(`${base}/bad-id`).set('Cookie', admin)).status).toBe(422);
+  });
+
+  it('removes the idea ratings and saves, and keeps the idea if cleanup fails', async () => {
+    const { admin, user, mk } = await setup();
+    const idea = await mk({ status: 'approved' });
+    await RatingModel.create({ idea: idea._id, user: user._id, value: 4 });
+    await SaveModel.create({ idea: idea._id, user: user._id });
+    const spy = vi.spyOn(savesRepository, 'deleteForIdea').mockRejectedValueOnce(new Error('boom'));
+    const url = `${base}/${idea.id as string}`;
+    expect((await request(app).delete(url).set('Cookie', admin)).status).toBe(500);
+    spy.mockRestore();
+    expect(await IdeaModel.countDocuments({ _id: idea._id })).toBe(1);
+    expect((await request(app).delete(url).set('Cookie', admin)).status).toBe(204);
+    expect(await IdeaModel.countDocuments({ _id: idea._id })).toBe(0);
+    expect(await RatingModel.countDocuments({ idea: idea._id })).toBe(0);
+    expect(await SaveModel.countDocuments({ idea: idea._id })).toBe(0);
   });
 
   it('requires an admin session on every route (401 and 403)', async () => {
