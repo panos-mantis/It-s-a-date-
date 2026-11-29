@@ -55,9 +55,32 @@ describe('Detail', () => {
     );
     expect(screen.getByRole('link', { name: 'All ideas' })).toHaveAttribute('href', '/');
     expect(document.title).toBe("Golden-hour viewpoint drive · It's a Date");
-    // The rating panel and places come in later phases.
+    // Logged out, the rating panel offers "Log in to rate", not stars.
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
-    expect(screen.queryByText('Find places near me')).not.toBeInTheDocument();
+  });
+
+  it('offers the places card after About this date for a viewpoint idea', async () => {
+    renderApp(`/ideas/${golden.id}`);
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Viewpoints near you' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Find places near me' })).toBeInTheDocument();
+  });
+
+  it('an at-home idea has no places card and says "Plan it at home"', async () => {
+    ideaStore.set([{ ...golden, placeType: 'none' }]);
+    renderApp(`/ideas/${golden.id}`);
+    await screen.findByRole('heading', { level: 1, name: golden.title });
+    expect(screen.getByText('$ · Half day · Plan it at home')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Find places near me' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/near you/)).not.toBeInTheDocument();
+  });
+
+  it('"Plan it at home" stands alone without a budget or duration', async () => {
+    ideaStore.set([{ ...golden, placeType: 'none', budget: null, duration: null }]);
+    renderApp(`/ideas/${golden.id}`);
+    await screen.findByRole('heading', { level: 1, name: golden.title });
+    expect(screen.getByText('Plan it at home')).toBeInTheDocument();
   });
 
   it('shows a skeleton while loading', async () => {
