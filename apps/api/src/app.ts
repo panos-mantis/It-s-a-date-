@@ -15,12 +15,14 @@ import { ideasRoutes } from './features/ideas/ideas.routes.js';
 import { meRoutes } from './features/me/me.routes.js';
 import { placesRoutes } from './features/places/places.routes.js';
 import { createPlacesService } from './features/places/places.service.js';
-import { createOsmClient } from './features/places/osm-client.js';
+import { createOsmClient, type NominatimGate } from './features/places/osm-client.js';
 import { errorHandler } from './middleware/error.js';
 
 export interface AppDeps {
   env: Env;
   logger?: Logger;
+  /** Test seam for the Nominatim 1 s spacing; defaults to the process-wide gate. */
+  nominatimGate?: NominatimGate;
   /** Test hook: replaces global fetch for calls to OpenStreetMap services. */
   fetch?: typeof fetch;
   /** Test-only hook: mounted on /api/v1 before the 404. */
@@ -45,7 +47,12 @@ const REQUEST_ID = /^[\w-]{1,64}$/;
 export function createApp(deps: AppDeps): Express {
   const { env } = deps;
   const logger = deps.logger ?? createLogger(env);
-  const osm = createOsmClient({ env, fetch: deps.fetch ?? fetch });
+  const osm = createOsmClient({
+    env,
+    fetch: deps.fetch ?? fetch,
+    gate: deps.nominatimGate,
+    logger,
+  });
   const app = express();
 
   app.set('trust proxy', env.TRUST_PROXY);
