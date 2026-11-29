@@ -1,5 +1,5 @@
 import type { IdeaDTO } from '@itsadate/shared';
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Button, buttonClasses, Skeleton, StarRatingInput, useToast } from '../../components/ui';
 import { useMe } from '../auth/api';
@@ -31,6 +31,8 @@ export function RatingPanel({ idea }: { idea: IdeaDTO }) {
   const clearRating = useClearRating(idea.id);
   const noteId = useId();
   const root = useRef<HTMLDivElement>(null);
+  // Bumped when a rating fails, so the stars show the old value again.
+  const [resets, setResets] = useState(0);
 
   if (me.isPending) {
     return (
@@ -51,7 +53,10 @@ export function RatingPanel({ idea }: { idea: IdeaDTO }) {
       { value },
       {
         onSuccess: () => toast.show('Rating saved', { tone: 'success' }),
-        onError: () => toast.show("We couldn't save your rating. Try again.", { tone: 'error' }),
+        onError: () => {
+          setResets((n) => n + 1);
+          toast.show("We couldn't save your rating. Try again.", { tone: 'error' });
+        },
       },
     );
   }
@@ -83,6 +88,7 @@ export function RatingPanel({ idea }: { idea: IdeaDTO }) {
       <StarRatingInput
         value={mine}
         busy={busy}
+        resetKey={resets}
         legend={mine ? 'Your rating' : 'Rate this idea'}
         describedBy={noteId}
         onCommit={rate}

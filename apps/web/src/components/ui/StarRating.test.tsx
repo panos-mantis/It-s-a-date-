@@ -172,6 +172,24 @@ describe('StarRating', () => {
       expect(screen.getByLabelText('2 stars')).toBeChecked();
     });
 
+    it('a new resetKey shows the old value again, even without a busy render in between', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(<StarRatingInput value={2} onCommit={() => {}} {...props} />);
+      await user.click(screen.getByLabelText('5 stars'));
+      expect(screen.getByLabelText('5 stars')).toBeChecked();
+      rerender(<StarRatingInput value={2} resetKey={1} onCommit={() => {}} {...props} />);
+      expect(screen.getByLabelText('2 stars')).toBeChecked();
+    });
+
+    it('a reset keeps focus on the star', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(<StarRatingInput value={2} onCommit={() => {}} {...props} />);
+      await user.click(screen.getByLabelText('5 stars'));
+      expect(screen.getByLabelText('5 stars')).toHaveFocus();
+      rerender(<StarRatingInput value={2} resetKey={1} onCommit={() => {}} {...props} />);
+      expect(screen.getByLabelText('5 stars')).toHaveFocus();
+    });
+
     it('empty stars use text-muted', () => {
       const { container } = render(<StarRatingInput value={2} onCommit={() => {}} {...props} />);
       const stars = container.querySelectorAll('svg');

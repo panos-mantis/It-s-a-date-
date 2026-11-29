@@ -59,6 +59,7 @@ export function StarRatingInput({
   legend,
   note,
   describedBy,
+  resetKey = 0,
 }: {
   value: number | null;
   onCommit: (value: Rating) => void;
@@ -66,18 +67,24 @@ export function StarRatingInput({
   legend: string;
   note: ReactNode;
   describedBy?: string;
+  /**
+   * Change it to show `value` again, e.g. when a save fails. A failure can land before any
+   * render with `busy` set, so the busy-to-idle reset below can't be relied on alone.
+   */
+  resetKey?: number;
 }) {
   const name = useId();
   const noteId = useId();
   const [shown, setShown] = useState(value ?? 0);
   const [hover, setHover] = useState<number | null>(null);
-  const [seen, setSeen] = useState({ value, busy });
+  const [seen, setSeen] = useState({ value, busy, resetKey });
   const arrowing = useRef(false);
 
-  // Show the committed value again whenever it changes or a save ends (a failed save keeps it).
-  if (seen.value !== value || seen.busy !== busy) {
-    setSeen({ value, busy });
-    if (!busy) {
+  // Show the committed value again whenever it changes, a save ends or the parent asks.
+  if (seen.value !== value || seen.busy !== busy || seen.resetKey !== resetKey) {
+    const reset = seen.resetKey !== resetKey;
+    setSeen({ value, busy, resetKey });
+    if (!busy || reset) {
       setShown(value ?? 0);
       setHover(null);
     }
