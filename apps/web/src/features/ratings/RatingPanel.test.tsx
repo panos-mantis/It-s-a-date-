@@ -86,6 +86,25 @@ describe('RatingPanel', () => {
     await expectNoAxeViolations(container);
   });
 
+  it('announces each outcome once, through the toast', async () => {
+    loginAsMaya();
+    const { user } = renderPanel(unrated.id);
+    await screen.findByRole('group', { name: 'Rate this idea' });
+    const announced = () =>
+      [...screen.queryAllByRole('status'), ...screen.queryAllByRole('alert')]
+        .map((el) => el.textContent ?? '')
+        .filter((text) => /Rating saved|Rating removed|You gave it|Pick a star to rate/.test(text));
+
+    await user.click(screen.getByLabelText('4 stars'));
+    await screen.findByText('Rating saved');
+    expect(announced()).toEqual(['Rating saved']);
+
+    await user.click(screen.getByRole('button', { name: 'Remove rating' }));
+    await screen.findByText('Rating removed');
+    expect(announced()).toHaveLength(1);
+    expect(announced()[0]).toMatch(/^Rating saved.*Rating removed$/);
+  });
+
   it('arrowing 1 to 5 sends no request, then Enter sends one PUT with 5', async () => {
     loginAsMaya();
     const { user } = renderPanel(unrated.id);

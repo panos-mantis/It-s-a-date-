@@ -88,7 +88,9 @@ export function RatingPanel({ idea }: { idea: IdeaDTO }) {
         onCommit={rate}
         note={
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p id={noteId} role="status" className="text-sm text-muted [&_strong]:text-fg">
+            {/* Not a live region: the toast announces each outcome, and the stars' group reads
+                this note as its description. */}
+            <p id={noteId} className="text-sm text-muted [&_strong]:text-fg">
               {message}
             </p>
             {mine !== null && (
