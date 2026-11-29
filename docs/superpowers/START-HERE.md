@@ -1,13 +1,19 @@
 # START HERE — resuming the It's a Date modernization
 
-Last updated: 2026-11-28 (Phases 2–5 merged). Read this first in a new session, then the files it points to.
+Last updated: 2026-11-30 (Phases 2–6a merged; 6b in progress on `phase-6b-places`). Read this first in a new session, then the files it points to.
+
+> This copy is on branch `phase-6b-places`. The copy on `modernize` was written before PR #8 merged, so it still says the 6a PR is open. When you rebase 6b onto `modernize`, keep this "How to resume" section and the 6a section from `modernize`'s "Where things stand".
 
 ## How to resume
 
-1. Open the folder `C:\Users\manti\Desktop\its-a-date` in VS Code and start a **new** Claude Code conversation.
-2. Phases 2–5 are merged into `modernize` (PRs #4–#7). Phase 5's Status section, at the top of `docs/superpowers/plans/2026-11-26-phase-5-pages.md`, lists the owner decisions that are still open.
-3. **Next:** Phases 6a (ratings and saves) and 6b (nearby places), which can run in parallel. Each writes its own plan first, with superpowers:writing-plans, from the spec, the roadmap and the hand-off notes below.
-4. Each phase ends with its own PR into `modernize`.
+1. Open the folder `C:\Users\manti\Desktop\its-a-date` in VS Code and start a **new** Claude Code conversation. Work in this main checkout, not a git worktree: the 6b real-API check needs `apps/api/.env`, which only this folder has.
+2. Phases 2–6a are merged into `modernize` (PRs #4–#8). PR #8 (6a, ratings and saves) merged at `cb8a96b` on 2026-11-29.
+3. **First: fix the two 6a timing bugs that made CI red.** PR #8 merged with its CI run failing (run 46307520733). 3 of 438 web tests failed on GitHub's slower runner; they pass locally. Both are real races, not flaky tests:
+   - **Double-click saves twice** (`SaveButton.test.tsx`, "a quick double click sends one request": two "Saved" toasts). `SaveButton` ignores clicks while `isPending`. That state comes from the last render, so two clicks before a re-render both call `mutate` with the old `saved: false`, and two PUTs go out. Fix: a synchronous `useRef` in-flight guard, set in the click handler before `mutate` and cleared when the mutation settles.
+   - **A failed rating leaves the wrong stars** (`RatingPanel.test.tsx`, "a failure restores the old value" and "a 404 shows the error toast and the old value": the stars stay on 2). `StarRatingInput` resets its shown value only when it sees `busy` go from true to false. On a slow machine the failure arrives before a render with `busy: true`, so no reset happens. Fix: reset the shown value when the mutation fails (for example `RatingPanel` passes a reset counter or key that bumps in `onError`), and keep the test.
+   - Do it on a branch from `modernize` (for example `fix-6a-ci-races`), with one `itsadate-web` implementer and one `itsadate-reviewer` check. Prove each fix by making the test fail first: slow the test down, or flush the mutation before the re-render. Then open a PR into `modernize` and wait for green CI before asking the owner to merge.
+4. **Then: finish Phase 6b (nearby places).** Its plan, `docs/superpowers/plans/2026-11-29-phase-6b-places.md`, starts with a Status section that says exactly where to pick up: Tasks 1–5 are done, Task 6's fix round 1 needs its scoped re-review, then the final review and Task 7. Rebase `phase-6b-places` onto `modernize` before the final whole-branch review. 6a and 6b both changed `IdeaDetailPage.tsx`, `src/test/msw/handlers.ts` and these docs.
+5. Each phase ends with its own PR into `modernize`. Never merge a PR yourself: the owner merges.
 
 **Hand-off notes from Phase 5**
 - **6a: ratings and saves.** Wire these onto the finished pages (ruling P1 left them out):
