@@ -1,9 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { createQueryClient } from '../../lib/query-client';
 import { screen, waitFor } from '@testing-library/react';
 import { http } from 'msw';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
+import { createQueryClient } from '../../lib/query-client';
 import { ideaFixtures } from '../../test/fixtures/ideas';
 import { mayaId } from '../../test/fixtures/users';
 import { engagementStore } from '../../test/msw/engagement-handlers';
@@ -125,6 +125,17 @@ describe('SaveButton', () => {
       `/login?next=${encodeURIComponent(`/ideas/${golden.id}?x=1#top`)}&reason=save`,
     );
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('logged out the link shows an empty heart, even for an idea the cache says is saved', async () => {
+    const saved = ideaFixtures.find((i) => i.saved)!;
+    renderWithProviders(
+      <MemoryRouter>
+        <SaveButton idea={saved} variant="round" />
+      </MemoryRouter>,
+    );
+    const link = await screen.findByRole('link', { name: `Log in to save ${saved.title}` });
+    expect(link.querySelector('svg')).not.toHaveClass('fill-accent');
   });
 
   it('is named "Save <title>" without "Saved"', async () => {

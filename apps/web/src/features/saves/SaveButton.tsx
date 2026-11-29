@@ -34,17 +34,18 @@ export function SaveButton({ idea, variant, onToggle }: Props) {
   const descId = useId();
   const className = cn(base, shapes[variant]);
 
-  const heart = (
+  const heart = (filled: boolean) => (
     <Heart
       aria-hidden="true"
       size={20}
       strokeWidth={1.75}
-      className={idea.saved ? 'fill-accent text-accent-ink' : 'text-fg'}
+      className={filled ? 'fill-accent text-accent-ink' : 'text-fg'}
     />
   );
   const count = variant === 'pill' && <span aria-hidden="true">{idea.saveCount}</span>;
 
   if (me.data === null) {
+    // Logged out nothing is saved: after a 401 the cache can still say `saved: true`.
     const next = encodeURIComponent(pathname + search + hash);
     return (
       <Link
@@ -52,7 +53,7 @@ export function SaveButton({ idea, variant, onToggle }: Props) {
         aria-label={`Log in to save ${idea.title}`}
         className={className}
       >
-        {heart}
+        {heart(false)}
         {count}
       </Link>
     );
@@ -89,7 +90,7 @@ export function SaveButton({ idea, variant, onToggle }: Props) {
         onClick={click}
         className={className}
       >
-        {heart}
+        {heart(idea.saved)}
         {count}
       </button>
       {description && (
