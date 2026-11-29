@@ -82,7 +82,7 @@ describe('RatingPanel', () => {
     expect(container).toHaveTextContent('You gave it 4 out of 5. Pick a star to change it.');
     expect(container).toHaveTextContent(`${avg.toFixed(1)} · ${count} ratings`);
     expect(screen.getByLabelText('4 stars')).toBeChecked();
-    expect(screen.getByRole('button', { name: 'Remove rating' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove rating' })).toHaveClass('!px-0');
     await expectNoAxeViolations(container);
   });
 

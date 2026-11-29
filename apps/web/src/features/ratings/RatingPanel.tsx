@@ -94,7 +94,7 @@ export function RatingPanel({ idea }: { idea: IdeaDTO }) {
               {message}
             </p>
             {mine !== null && (
-              <Button variant="ghost" size="sm" className="px-0" onClick={remove}>
+              <Button variant="ghost" size="sm" className="!px-0" onClick={remove}>
                 Remove rating
               </Button>
             )}
