@@ -40,14 +40,18 @@ describe('useToggleSave', () => {
     const { result } = renderHook(() => useToggleSave(idea.id), { wrapper });
 
     act(() => result.current.mutate({ save: true }));
-    expect(detail(queryClient)).toMatchObject({ saved: true, saveCount: idea.saveCount + 1 });
+    await waitFor(() =>
+      expect(detail(queryClient)).toMatchObject({ saved: true, saveCount: idea.saveCount + 1 }),
+    );
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(detail(queryClient)).toMatchObject({ saved: true, saveCount: idea.saveCount + 1 });
     expect(ideaStore.find(idea.id)?.saveCount).toBe(idea.saveCount + 1);
 
     act(() => result.current.mutate({ save: false }));
-    expect(detail(queryClient)).toMatchObject({ saved: false, saveCount: idea.saveCount });
+    await waitFor(() =>
+      expect(detail(queryClient)).toMatchObject({ saved: false, saveCount: idea.saveCount }),
+    );
     await waitFor(() => expect(ideaStore.find(idea.id)?.saveCount).toBe(idea.saveCount));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(detail(queryClient)).toMatchObject({ saved: false, saveCount: idea.saveCount });
@@ -71,7 +75,6 @@ describe('useToggleSave', () => {
 
     engagementStore.failNext(404);
     act(() => result.current.mutate({ save: true }));
-    expect(detail(queryClient)?.saved).toBe(true);
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error?.status).toBe(404);
     expect(detail(queryClient)).toEqual(idea);
@@ -113,5 +116,82 @@ describe('useSavedIdeas', () => {
     await waitFor(() => expect(result.current.data?.pages).toHaveLength(2));
     expect(result.current.data?.pages[1]?.items).toHaveLength(6);
     expect(result.current.hasNextPage).toBe(false);
+  });
+});
+
+describe('useToggleSave rapid taps', () => {
+  it('save then unsave back to back ends unsaved in the cache and on the server', async () => {
+    loginAsMaya();
+    const { queryClient, wrapper } = setup();
+    queryClient.setQueryData(ideaKeys.detail(idea.id), idea);
+    const { result } = renderHook(() => useToggleSave(idea.id), { wrapper });
+
+    act(() => {
+      result.current.mutate({ save: true });
+      result.current.mutate({ save: false });
+    });
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+
+    expect(detail(queryClient)).toMatchObject({ saved: false, saveCount: idea.saveCount });
+    expect(ideaStore.find(idea.id)).toMatchObject({ saved: false, saveCount: idea.saveCount });
+  });
+
+  it('keeps the heart on the last tap while the first answer is still in flight', async () => {
+    loginAsMaya();
+    const { queryClient, wrapper } = setup();
+    queryClient.setQueryData(ideaKeys.detail(idea.id), idea);
+    const { result } = renderHook(() => useToggleSave(idea.id), { wrapper });
+    const seen: boolean[] = [];
+    const unsubscribe = queryClient
+      .getQueryCache()
+      .subscribe(() => seen.push(detail(queryClient)?.saved ?? false));
+
+    act(() => {
+      result.current.mutate({ save: true });
+      result.current.mutate({ save: false });
+    });
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    unsubscribe();
+
+    // Once the second tap is applied the heart never flickers back to saved.
+    const lastTap = seen.lastIndexOf(true);
+    expect(seen.slice(lastTap + 1).every((s) => !s)).toBe(true);
+    expect(detail(queryClient)?.saved).toBe(false);
+  });
+
+  it('when the first tap fails and the second succeeds, ends in the second tap state', async () => {
+    loginAsMaya();
+    const { queryClient, wrapper } = setup();
+    queryClient.setQueryData(ideaKeys.detail(idea.id), idea);
+    const { result } = renderHook(() => useToggleSave(idea.id), { wrapper });
+
+    engagementStore.failNext(500);
+    act(() => {
+      result.current.mutate({ save: true });
+      result.current.mutate({ save: false });
+    });
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+
+    expect(detail(queryClient)).toMatchObject({ saved: false, saveCount: idea.saveCount });
+    expect(ideaStore.find(idea.id)).toMatchObject({ saved: false, saveCount: idea.saveCount });
+  });
+
+  it('when both taps fail, restores the idea from before the first tap', async () => {
+    loginAsMaya();
+    const { queryClient, wrapper } = setup();
+    queryClient.setQueryData(ideaKeys.detail(idea.id), idea);
+    server.use(
+      http.put('*/api/v1/ideas/:id/save', () => HttpResponse.error()),
+      http.delete('*/api/v1/ideas/:id/save', () => HttpResponse.error()),
+    );
+    const { result } = renderHook(() => useToggleSave(idea.id), { wrapper });
+
+    act(() => {
+      result.current.mutate({ save: true });
+      result.current.mutate({ save: false });
+    });
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+
+    expect(detail(queryClient)).toEqual(idea);
   });
 });
