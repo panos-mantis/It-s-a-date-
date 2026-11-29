@@ -25,6 +25,23 @@
   - `7f4084e` pins leaflet 1.9.4, react-leaflet 5.0.0 and @types/leaflet 1.9.22. Leaflet loads in its own lazy chunk, `PlacesMap-*.js`, about 155 kB (45 kB gzipped).
   - `ca3992c` caches the marker icons so a hover rebuilds at most two markers. It moves the zoom control to the top right and makes its buttons 44px, gives the attribution link a 44px hit area, and adds the index to each marker's key.
 
+### Owner click-test (2026-11-30): places failed against the real map service
+- **What the owner saw:**
+  - Idea: "Summer festival day" (`placeType: 'park'`), on `phase-6b-places`, at a desktop width.
+  - Steps: they clicked "Find places near me" and allowed location.
+  - Result: the error panel, "We couldn't reach the map service" with "Try again". They saw no results.
+  - The panel itself looks right: it is the designed error state.
+- **What the controller found from this PC, with no app involved:**
+  - A direct `curl` POST to `https://overpass-api.de/api/interpreter` with `User-Agent: ItsADate/1.0` and a small `leisure=park` query returned **HTTP 502 in 0.3 s**.
+  - The same request without a User-Agent returned 406.
+  - A minute later, calls to the main instance and to `overpass.kumi.systems` and `overpass.private.coffee` all timed out at 20 s. This machine's sandbox may block outbound requests, so treat that last result as inconclusive.
+- **Likely cause:** the public Overpass instance failing or refusing requests, rather than our request format. That is not confirmed.
+- **What the next agent should do:**
+  1. Run the API and reproduce. The API now logs one warn line per upstream failure, with the status or error name and no URL. Read it, so the actual status is known.
+  2. Check the Overpass status page, `https://overpass-api.de/api/status`, and test with a User-Agent that carries a contact. The OSM policy asks for one, and the owner hasn't supplied it yet.
+  3. If the public instance is unreliable, consider an owner-approved fallback: a list of `OVERPASS_URL`s tried in order, or a different instance in `.env`. Record the result in Task 7's real-API check.
+  4. The owner did not get past this step, so the rest of the part B checklist (list, map, radius, typed place, denied, at-home, phone) is still untested by the owner.
+
 ### Pick up here
 1. **Run the scoped re-review of Task 6 fix round 1**, range `7f4084e..ca3992c`. Use the skill's `re-review-prompt.md`, and get the diff with `scripts/review-package <plan> 7f4084e ca3992c`. The two findings under check are at the end of `task-6-report.md`: the icons rebuilt on every render, and the legend over the 30px zoom control. If it comes back clean, log Task 6 as complete in the ledger.
 2. **Rebase onto `modernize`.** 6a merged there (PR #8, `cb8a96b`). Expect conflicts in `apps/web/src/features/ideas/IdeaDetailPage.tsx` (6a added the heart pill and `RatingPanel`; 6b added `PlacesPanel` and "Plan it at home"), in `apps/web/src/test/msw/handlers.ts` (both spread in new handlers), and in the docs. Keep both sides, then run `npm run ci`.
