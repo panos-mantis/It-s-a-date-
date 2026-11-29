@@ -160,7 +160,13 @@ function Found({
         <div className="@2xl:order-2 @2xl:sticky @2xl:top-[88px]">
           {places ? (
             <Suspense fallback={<MapSkeleton />}>
-              <PlacesMap places={places} origin={origin} active={active} onActive={setActive} />
+              <PlacesMap
+                places={places}
+                origin={origin}
+                active={active}
+                onActive={setActive}
+                visibleCount={collapsed ? PHONE_COUNT : undefined}
+              />
             </Suspense>
           ) : (
             <MapSkeleton />

@@ -8,8 +8,13 @@ import { renderWithProviders } from '../../test/render';
 import { PlacesPanel } from './PlacesPanel';
 
 vi.mock('./PlacesMap', () => ({
-  default: (props: { places: unknown[]; active: number | null }) => (
-    <div data-testid="map" data-active={props.active ?? 'none'} data-count={props.places.length} />
+  default: (props: { places: unknown[]; active: number | null; visibleCount?: number }) => (
+    <div
+      data-testid="map"
+      data-active={props.active ?? 'none'}
+      data-count={props.places.length}
+      data-visible={props.visibleCount ?? 'all'}
+    />
   ),
 }));
 
@@ -337,6 +342,18 @@ describe('PlacesPanel', () => {
     await user.click(back);
     expect(screen.getAllByRole('listitem')).toHaveLength(5);
     expect(screen.getByRole('button', { name: 'Show all 7' })).toBeVisible();
+  });
+
+  it('fades map pins past the nearest 5 on a phone until the list is expanded', async () => {
+    stubMatchMedia(true);
+    stubGeolocation();
+    const { user } = renderWithProviders(<PlacesPanel idea={idea} />);
+    await user.click(find());
+    await screen.findByText(/7 places within/);
+    expect(screen.getByTestId('map')).toHaveAttribute('data-count', '7');
+    expect(screen.getByTestId('map')).toHaveAttribute('data-visible', '5');
+    await user.click(screen.getByRole('button', { name: 'Show all 7' }));
+    expect(screen.getByTestId('map')).toHaveAttribute('data-visible', 'all');
   });
 
   it('has no "Show all" button on desktop', async () => {
