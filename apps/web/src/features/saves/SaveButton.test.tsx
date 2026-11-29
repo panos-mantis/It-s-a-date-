@@ -1,3 +1,5 @@
+import type { QueryClient } from '@tanstack/react-query';
+import { createQueryClient } from '../../lib/query-client';
 import { screen, waitFor } from '@testing-library/react';
 import { http } from 'msw';
 import { MemoryRouter } from 'react-router';
@@ -31,11 +33,12 @@ function Harness({ variant = 'round' }: { variant?: 'round' | 'pill' }) {
   return data ? <SaveButton idea={data} variant={variant} /> : null;
 }
 
-function renderButton(variant: 'round' | 'pill' = 'round') {
+function renderButton(variant: 'round' | 'pill' = 'round', queryClient?: QueryClient) {
   return renderWithProviders(
     <MemoryRouter initialEntries={[`/ideas/${golden.id}?x=1#top`]}>
       <Harness variant={variant} />
     </MemoryRouter>,
+    { queryClient },
   );
 }
 
@@ -71,6 +74,28 @@ describe('SaveButton', () => {
     await user.click(button);
     expect(await screen.findByText("We couldn't save that. Try again.")).toBeInTheDocument();
     expect(button).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('a 404 rolls back and shows the error toast', async () => {
+    loginAsMaya();
+    const { user } = renderButton();
+    const button = await screen.findByRole('button', { name: `Save ${golden.title}` });
+    engagementStore.failNext(404);
+    await user.click(button);
+    expect(await screen.findByText("We couldn't save that. Try again.")).toBeInTheDocument();
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('a 401 rolls back, shows the error toast and turns the heart into a login link', async () => {
+    loginAsMaya();
+    const { user } = renderButton('round', createQueryClient());
+    const button = await screen.findByRole('button', { name: `Save ${golden.title}` });
+    engagementStore.failNext(401);
+    await user.click(button);
+    expect(await screen.findByText("We couldn't save that. Try again.")).toBeInTheDocument();
+    const link = await screen.findByRole('link', { name: `Log in to save ${golden.title}` });
+    expect(link).toHaveAttribute('href', expect.stringContaining('reason=save'));
+    expect(screen.queryByRole('button', { name: `Save ${golden.title}` })).not.toBeInTheDocument();
   });
 
   it('a quick double click sends one request', async () => {
