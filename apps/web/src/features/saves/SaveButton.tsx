@@ -1,0 +1,102 @@
+import type { IdeaDTO } from '@itsadate/shared';
+import { Heart } from 'lucide-react';
+import { useId } from 'react';
+import { Link, useLocation } from 'react-router';
+import { useToast } from '../../components/ui';
+import { cn } from '../../lib/cn';
+import { useMe } from '../auth/api';
+import { useToggleSave } from './api';
+
+type Props = {
+  idea: Pick<IdeaDTO, 'id' | 'title' | 'saved' | 'saveCount'>;
+  variant: 'round' | 'pill';
+  /** Replaces the button's own save request and toasts. */
+  onToggle?: (next: boolean) => void;
+};
+
+const base =
+  'inline-flex min-h-11 items-center justify-center gap-1.5 bg-overlay text-fg shadow-raised';
+const shapes = {
+  round: 'size-11 rounded-pill',
+  pill: 'rounded-pill px-4 text-sm font-semibold',
+};
+
+function peopleSaved(count: number): string | null {
+  if (count <= 0) return null;
+  return count === 1 ? '1 person saved it' : `${count} people saved it`;
+}
+
+export function SaveButton({ idea, variant, onToggle }: Props) {
+  const me = useMe();
+  const toast = useToast();
+  const toggle = useToggleSave(idea.id);
+  const { pathname, search, hash } = useLocation();
+  const descId = useId();
+  const className = cn(base, shapes[variant]);
+
+  const heart = (
+    <Heart
+      aria-hidden="true"
+      size={20}
+      strokeWidth={1.75}
+      className={idea.saved ? 'fill-accent text-accent-ink' : 'text-fg'}
+    />
+  );
+  const count = variant === 'pill' && <span aria-hidden="true">{idea.saveCount}</span>;
+
+  if (me.data === null) {
+    const next = encodeURIComponent(pathname + search + hash);
+    return (
+      <Link
+        to={`/login?next=${next}&reason=save`}
+        aria-label={`Log in to save ${idea.title}`}
+        className={className}
+      >
+        {heart}
+        {count}
+      </Link>
+    );
+  }
+
+  const description = variant === 'pill' ? peopleSaved(idea.saveCount) : null;
+
+  function click() {
+    if (toggle.isPending) return;
+    const next = !idea.saved;
+    if (onToggle) {
+      onToggle(next);
+      return;
+    }
+    toggle.mutate(
+      { save: next },
+      {
+        onSuccess: () =>
+          next
+            ? toast.show("Saved. You'll find it on your profile.", { tone: 'success' })
+            : toast.show('Removed from your saved ideas.', { tone: 'info' }),
+        onError: () => toast.show("We couldn't save that. Try again.", { tone: 'error' }),
+      },
+    );
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`Save ${idea.title}`}
+        aria-pressed={idea.saved}
+        aria-describedby={description ? descId : undefined}
+        onClick={click}
+        className={className}
+      >
+        {heart}
+        {count}
+      </button>
+      {description && (
+        <span id={descId} className="sr-only">
+          {description}
+        </span>
+      )}
+    </>
+  );
+}

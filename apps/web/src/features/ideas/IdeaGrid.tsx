@@ -5,6 +5,7 @@ import { paths } from '../../app/paths';
 import { cn } from '../../lib/cn';
 import { ideaMeta } from '../../lib/labels';
 import { tagIcon } from '../../lib/tag-icons';
+import { SaveButton } from '../saves/SaveButton';
 
 const NEW_FOR_MS = 2 * 24 * 60 * 60 * 1000;
 
@@ -41,6 +42,7 @@ export function IdeaGrid({
             meta={ideaMeta(idea)}
             chip={tag ? <Chip icon={tagIcon(tag.icon)}>{tag.name}</Chip> : undefined}
             badge={isNewIdea(idea.createdAt, at) ? 'New' : undefined}
+            action={<SaveButton idea={idea} variant="round" />}
           />
         );
       })}

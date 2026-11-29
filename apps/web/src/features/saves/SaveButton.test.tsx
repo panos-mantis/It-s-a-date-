@@ -1,0 +1,145 @@
+import { screen, waitFor } from '@testing-library/react';
+import { http } from 'msw';
+import { MemoryRouter } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import { ideaFixtures } from '../../test/fixtures/ideas';
+import { mayaId } from '../../test/fixtures/users';
+import { engagementStore } from '../../test/msw/engagement-handlers';
+import { authStore } from '../../test/msw/handlers';
+import { ideaStore } from '../../test/msw/ideas-handlers';
+import { server } from '../../test/msw/server';
+import { renderWithProviders } from '../../test/render';
+import { useIdea } from '../ideas/api';
+import { SaveButton } from './SaveButton';
+
+const golden = ideaFixtures.find((i) => i.title === 'Golden-hour viewpoint drive')!;
+
+function loginAsMaya() {
+  authStore.addUser({ name: 'Maya Chen', email: 'maya.chen@example.com', password: 'secret123' });
+  authStore.loginAs('maya.chen@example.com');
+  // The fixture has Maya's save on Golden-hour; start with it unsaved (276 saves).
+  ideaStore.set(ideaFixtures.map((i) => (i.id === golden.id ? { ...i, saved: false } : i)));
+  engagementStore.seedSaves(
+    mayaId,
+    ideaFixtures.filter((i) => i.saved && i.id !== golden.id).map((i) => i.id),
+  );
+}
+
+// The button reads its idea from the cache, as the pages do.
+function Harness({ variant = 'round' }: { variant?: 'round' | 'pill' }) {
+  const { data } = useIdea(golden.id);
+  return data ? <SaveButton idea={data} variant={variant} /> : null;
+}
+
+function renderButton(variant: 'round' | 'pill' = 'round') {
+  return renderWithProviders(
+    <MemoryRouter initialEntries={[`/ideas/${golden.id}?x=1#top`]}>
+      <Harness variant={variant} />
+    </MemoryRouter>,
+  );
+}
+
+describe('SaveButton', () => {
+  it('logged in, a click saves', async () => {
+    loginAsMaya();
+    const { user } = renderButton();
+    const button = await screen.findByRole('button', { name: `Save ${golden.title}` });
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+    await user.click(button);
+    await waitFor(() => expect(button).toHaveAttribute('aria-pressed', 'true'));
+    expect(await screen.findByText("Saved. You'll find it on your profile.")).toBeInTheDocument();
+  });
+
+  it('a second click unsaves', async () => {
+    loginAsMaya();
+    const { user } = renderButton();
+    const button = await screen.findByRole('button', { name: `Save ${golden.title}` });
+    await user.click(button);
+    await waitFor(() => expect(button).toHaveAttribute('aria-pressed', 'true'));
+    await screen.findByText("Saved. You'll find it on your profile.");
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    await waitFor(() => expect(button).toHaveAttribute('aria-pressed', 'false'));
+    expect(await screen.findByText('Removed from your saved ideas.')).toBeInTheDocument();
+  });
+
+  it('a failure rolls back', async () => {
+    loginAsMaya();
+    const { user } = renderButton();
+    const button = await screen.findByRole('button', { name: `Save ${golden.title}` });
+    engagementStore.failNext(500);
+    await user.click(button);
+    expect(await screen.findByText("We couldn't save that. Try again.")).toBeInTheDocument();
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('a quick double click sends one request', async () => {
+    loginAsMaya();
+    let calls = 0;
+    server.use(
+      http.put('*/api/v1/ideas/:id/save', () => {
+        calls += 1;
+      }),
+      http.delete('*/api/v1/ideas/:id/save', () => {
+        calls += 1;
+      }),
+    );
+    const { user } = renderButton();
+    const button = await screen.findByRole('button', { name: `Save ${golden.title}` });
+    await user.dblClick(button);
+    await screen.findByText("Saved. You'll find it on your profile.");
+    expect(calls).toBe(1);
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('logged out it is a link', async () => {
+    renderButton();
+    const link = await screen.findByRole('link', { name: `Log in to save ${golden.title}` });
+    expect(link).toHaveAttribute(
+      'href',
+      `/login?next=${encodeURIComponent(`/ideas/${golden.id}?x=1#top`)}&reason=save`,
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('is named "Save <title>" without "Saved"', async () => {
+    loginAsMaya();
+    const saved = ideaFixtures.find((i) => i.saved)!;
+    renderWithProviders(
+      <MemoryRouter>
+        <SaveButton idea={saved} variant="round" />
+      </MemoryRouter>,
+    );
+    const button = await screen.findByRole('button', { name: `Save ${saved.title}` });
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    expect(button.getAttribute('aria-label') ?? button.textContent).not.toMatch(/saved/i);
+  });
+
+  it('the pill shows the count and describes it for screen readers', async () => {
+    loginAsMaya();
+    renderButton('pill');
+    const button = await screen.findByRole('button', { name: `Save ${golden.title}` });
+    expect(button).toHaveTextContent(String(golden.saveCount));
+    expect(button).toHaveAccessibleDescription(`${golden.saveCount} people saved it`);
+  });
+
+  it('with onToggle it calls it and makes no request or toast', async () => {
+    loginAsMaya();
+    let calls = 0;
+    server.use(
+      http.put('*/api/v1/ideas/:id/save', () => {
+        calls += 1;
+      }),
+    );
+    const onToggle = vi.fn();
+    const { user } = renderWithProviders(
+      <MemoryRouter>
+        <SaveButton idea={{ ...golden, saved: false }} variant="round" onToggle={onToggle} />
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole('button', { name: `Save ${golden.title}` }));
+    expect(onToggle).toHaveBeenCalledWith(true);
+    expect(calls).toBe(0);
+    expect(screen.queryByText(/Saved\./)).not.toBeInTheDocument();
+  });
+});

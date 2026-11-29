@@ -8,6 +8,7 @@ import { formatDate } from '../../lib/dates';
 import { ideaMeta } from '../../lib/labels';
 import { tagIcon } from '../../lib/tag-icons';
 import { useIdea } from './api';
+import { SaveButton } from '../saves/SaveButton';
 import { BackLink } from './BackLink';
 
 /** A wrong, removed, pending or rejected idea (404), or an id the API cannot parse. */
@@ -66,6 +67,9 @@ function Detail({ idea }: { idea: IdeaDTO }) {
                 <ImageOff aria-hidden="true" size={40} strokeWidth={1.75} className="text-muted" />
               </div>
             )}
+            <div className="absolute right-3 top-3">
+              <SaveButton idea={idea} variant="pill" />
+            </div>
           </div>
         </div>
 

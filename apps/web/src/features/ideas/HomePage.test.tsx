@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../test/axe';
 import { ideaFixtures } from '../../test/fixtures/ideas';
+import { authStore } from '../../test/msw/handlers';
 import { ideaStore } from '../../test/msw/ideas-handlers';
 import { server } from '../../test/msw/server';
 import { renderApp } from '../../test/render';
@@ -447,5 +448,37 @@ describe('SearchSheet', () => {
     await screen.findByRole('button', { name: 'Food' });
     await user.click(screen.getByRole('button', { name: /Find a date idea/ }));
     await expectNoAxeViolations(document.body);
+  });
+});
+
+describe('Home hearts', () => {
+  function loginAsMaya() {
+    authStore.addUser({ name: 'Maya Chen', email: 'maya.chen@example.com', password: 'secret123' });
+    authStore.loginAs('maya.chen@example.com');
+  }
+
+  it('gives every card one heart button', async () => {
+    loginAsMaya();
+    renderApp('/');
+    await findGrid();
+    await screen.findAllByRole('button', { name: /^Save / });
+    const cards = screen.getAllByRole('article');
+    for (const c of cards) {
+      expect(within(c).getAllByRole('button', { name: /^Save / })).toHaveLength(1);
+    }
+  });
+
+  it('logged out the hearts are login links', async () => {
+    renderApp('/');
+    await findGrid();
+    expect(await screen.findAllByRole('link', { name: /^Log in to save / })).not.toHaveLength(0);
+  });
+
+  it('has no axe violations with hearts', async () => {
+    loginAsMaya();
+    const { container } = renderApp('/');
+    await findGrid();
+    await screen.findAllByRole('button', { name: /^Save / });
+    await expectNoAxeViolations(container);
   });
 });
