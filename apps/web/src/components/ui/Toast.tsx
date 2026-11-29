@@ -141,10 +141,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           data-toast-viewport=""
           className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4"
         >
-          <div role="status" className="flex flex-col items-center gap-2">
+          {/* Full width, so a card's max-w-full caps it to the viewport on phones. */}
+          <div role="status" className="flex w-full flex-col items-center gap-2">
             {polite.map(card)}
           </div>
-          <div role="alert" className="flex flex-col items-center gap-2">
+          <div role="alert" className="flex w-full flex-col items-center gap-2">
             {errors.map(card)}
           </div>
         </div>,
@@ -191,12 +192,13 @@ function ToastCard({
         update();
       }}
       className={cn(
-        'pointer-events-auto flex max-w-sm items-center gap-3 rounded-md border bg-surface px-4 py-3 text-sm text-fg shadow-raised',
+        // One width for every toast, whatever its message (owner, 2026-11-30).
+        'pointer-events-auto flex w-[22rem] max-w-full items-center gap-3 rounded-md border bg-surface px-4 py-3 text-sm text-fg shadow-raised',
         toast.tone === 'error' ? 'border-danger' : 'border-border',
         'motion-safe:transition-opacity motion-safe:duration-200 motion-safe:ease-friendly',
       )}
     >
-      <span>{toast.message}</span>
+      <span className="min-w-0 flex-1">{toast.message}</span>
       {toast.action && (
         <button
           type="button"
@@ -204,7 +206,7 @@ function ToastCard({
             onDismiss(toast.id);
             toast.action?.onAction();
           }}
-          className="min-h-11 rounded-sm px-2 font-semibold text-accent-ink underline underline-offset-2"
+          className="min-h-11 shrink-0 rounded-sm px-2 font-semibold text-accent-ink underline underline-offset-2"
         >
           {toast.action.label}
         </button>
@@ -213,7 +215,7 @@ function ToastCard({
         type="button"
         aria-label="Dismiss"
         onClick={() => onDismiss(toast.id)}
-        className="flex size-11 items-center justify-center rounded-sm text-muted hover:text-fg"
+        className="flex size-11 shrink-0 items-center justify-center rounded-sm text-muted hover:text-fg"
       >
         <X aria-hidden="true" size={16} strokeWidth={1.75} />
       </button>
