@@ -22,3 +22,5 @@ export const validationError = (
   details: ValidationErrorDetails,
   msg = 'Check the highlighted fields',
 ) => new AppError(422, 'VALIDATION', msg, details);
+export const upstreamError = () =>
+  new AppError(502, 'UPSTREAM', "We couldn't reach the map service");

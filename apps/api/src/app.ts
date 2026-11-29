@@ -3,7 +3,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { Router, type Express } from 'express';
 import helmet from 'helmet';
-import { pinoHttp } from 'pino-http';
+import { pinoHttp, stdSerializers } from 'pino-http';
 import type { Logger } from 'pino';
 import type { ApiErrorBody } from '@itsadate/shared';
 import type { Env } from './config/env.js';
@@ -13,13 +13,31 @@ import { adminRoutes } from './features/admin/admin.routes.js';
 import { tagsRoutes } from './features/tags/tags.routes.js';
 import { ideasRoutes } from './features/ideas/ideas.routes.js';
 import { meRoutes } from './features/me/me.routes.js';
+import { placesRoutes } from './features/places/places.routes.js';
+import { createPlacesService } from './features/places/places.service.js';
+import { createOsmClient } from './features/places/osm-client.js';
 import { errorHandler } from './middleware/error.js';
 
 export interface AppDeps {
   env: Env;
   logger?: Logger;
+  /** Test hook: replaces global fetch for calls to OpenStreetMap services. */
+  fetch?: typeof fetch;
   /** Test-only hook: mounted on /api/v1 before the 404. */
   extraRoutes?: (router: Router) => void;
+}
+
+const PLACES_PATH = '/api/v1/places';
+
+/** Places requests carry exact coordinates in the query, so logs keep only the path. */
+function stripPlacesQuery<T extends { url?: string }>(serialized: T): T {
+  const url = serialized.url;
+  if (typeof url !== 'string') return serialized;
+  const path = url.split('?')[0] ?? url;
+  if (!path.startsWith(PLACES_PATH)) return serialized;
+  const rest: T & { query?: unknown } = { ...serialized, url: path };
+  delete rest.query;
+  return rest;
 }
 
 const REQUEST_ID = /^[\w-]{1,64}$/;
@@ -27,6 +45,7 @@ const REQUEST_ID = /^[\w-]{1,64}$/;
 export function createApp(deps: AppDeps): Express {
   const { env } = deps;
   const logger = deps.logger ?? createLogger(env);
+  const osm = createOsmClient({ env, fetch: deps.fetch ?? fetch });
   const app = express();
 
   app.set('trust proxy', env.TRUST_PROXY);
@@ -35,6 +54,10 @@ export function createApp(deps: AppDeps): Express {
   app.use(
     pinoHttp({
       logger,
+      serializers: {
+        req: (req: Parameters<typeof stdSerializers.req>[0]) =>
+          stripPlacesQuery(stdSerializers.req(req)),
+      },
       genReqId: (req, res) => {
         const incoming = req.headers['x-request-id'];
         const id =
@@ -60,6 +83,7 @@ export function createApp(deps: AppDeps): Express {
   v1.use('/auth', authRoutes(env));
   v1.use('/tags', tagsRoutes());
   v1.use('/ideas', ideasRoutes(env));
+  v1.use('/places', placesRoutes(env, createPlacesService({ osm })));
   v1.use('/me', meRoutes(env));
   v1.use('/admin', adminRoutes(env));
   deps.extraRoutes?.(v1);

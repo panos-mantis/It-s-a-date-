@@ -16,6 +16,20 @@ describe('loadEnv', () => {
     });
   });
 
+  it('defaults the OSM settings', () => {
+    expect(loadEnv(base)).toMatchObject({
+      OVERPASS_URL: 'https://overpass-api.de/api/interpreter',
+      NOMINATIM_URL: 'https://nominatim.openstreetmap.org',
+      OSM_USER_AGENT: 'ItsADate/1.0',
+      PLACES_RATE_LIMIT_MAX: 30,
+    });
+  });
+
+  it('rejects a non-URL OVERPASS_URL', () => {
+    expect(() => loadEnv({ ...base, OVERPASS_URL: 'not a url' })).toThrow(/OVERPASS_URL/);
+    expect(() => loadEnv({ ...base, NOMINATIM_URL: 'nope' })).toThrow(/NOMINATIM_URL/);
+  });
+
   it('splits comma lists', () => {
     expect(loadEnv({ ...base, CORS_ORIGINS: 'https://a.com, https://b.com' }).CORS_ORIGINS).toEqual(
       ['https://a.com', 'https://b.com'],
