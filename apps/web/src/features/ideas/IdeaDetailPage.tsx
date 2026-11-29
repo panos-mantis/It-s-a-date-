@@ -8,6 +8,7 @@ import { formatDate } from '../../lib/dates';
 import { ideaMeta } from '../../lib/labels';
 import { tagIcon } from '../../lib/tag-icons';
 import { useIdea } from './api';
+import { PlacesPanel } from '../places/PlacesPanel';
 import { BackLink } from './BackLink';
 
 /** A wrong, removed, pending or rejected idea (404), or an id the API cannot parse. */
@@ -44,7 +45,9 @@ function DetailSkeleton() {
 }
 
 function Detail({ idea }: { idea: IdeaDTO }) {
-  const meta = ideaMeta(idea);
+  const meta = [ideaMeta(idea), idea.placeType === 'none' ? 'Plan it at home' : null]
+    .filter((part): part is string => part !== null)
+    .join(' · ');
   const paragraphs = idea.description.split(/\n+/).filter((p) => p.trim() !== '');
   return (
     <>
@@ -86,7 +89,7 @@ function Detail({ idea }: { idea: IdeaDTO }) {
             {idea.title}
           </h1>
           <div className="flex flex-col gap-2">
-            {meta && <p className="text-sm text-muted">{meta}</p>}
+            {meta !== '' && <p className="text-sm text-muted">{meta}</p>}
             <StarRating value={idea.ratingAvg} count={idea.ratingCount} format="detail" />
           </div>
           <div className="flex min-w-0 items-center gap-2.5 text-sm">
@@ -117,6 +120,8 @@ function Detail({ idea }: { idea: IdeaDTO }) {
               </p>
             ))}
           </section>
+
+          <PlacesPanel idea={idea} />
         </div>
       </article>
     </>
