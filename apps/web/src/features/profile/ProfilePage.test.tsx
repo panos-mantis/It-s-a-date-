@@ -301,6 +301,29 @@ describe('Profile tabs and Saved', () => {
     expect(screen.getByRole('button', { name: `Save ${golden.title}` })).toHaveFocus();
   });
 
+  it('the panel bar counts saved ideas, in step with the tab, through un-save and Undo', async () => {
+    const { user } = renderApp('/profile#saved');
+    await screen.findByRole('heading', { level: 3, name: golden.title });
+    expect(screen.getByText('3 saved ideas')).toBeInTheDocument();
+    expect(screen.getByText('Use the heart on a card to take it off this list.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: `Save ${golden.title}` }));
+    expect(await screen.findByText('2 saved ideas')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('3 saved ideas')).toBeInTheDocument();
+  });
+
+  it('the panel bar says "1 saved idea" and goes away at 0', async () => {
+    engagementStore.seedSaves(mayaId, [golden.id]);
+    const { user } = renderApp('/profile#saved');
+    expect(await screen.findByText('1 saved idea')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: `Save ${golden.title}` }));
+    expect(await screen.findByText('Nothing saved yet.')).toBeInTheDocument();
+    expect(screen.queryByText(/saved ideas?$/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Use the heart on a card to take it off this list.'),
+    ).not.toBeInTheDocument();
+  });
+
   it('the Saved count follows un-saves and Undo', async () => {
     const { user } = renderApp('/profile#saved');
     await screen.findByRole('heading', { level: 3, name: golden.title });

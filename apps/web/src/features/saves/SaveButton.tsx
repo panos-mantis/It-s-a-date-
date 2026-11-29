@@ -14,11 +14,11 @@ type Props = {
   onToggle?: (next: boolean) => void;
 };
 
-const base =
-  'inline-flex min-h-11 items-center justify-center gap-1.5 bg-overlay text-fg shadow-raised';
+const base = 'inline-flex min-h-11 items-center justify-center gap-1.5 text-fg';
 const shapes = {
+  // A 44px hit box that draws a 36px dot (see `heart`).
   round: 'size-11 rounded-pill',
-  pill: 'rounded-pill px-4 text-sm font-semibold',
+  pill: 'rounded-pill bg-overlay pl-3 pr-3.5 text-sm font-semibold shadow-raised',
 };
 
 function peopleSaved(count: number): string | null {
@@ -34,14 +34,23 @@ export function SaveButton({ idea, variant, onToggle }: Props) {
   const descId = useId();
   const className = cn(base, shapes[variant]);
 
-  const heart = (filled: boolean) => (
-    <Heart
-      aria-hidden="true"
-      size={20}
-      strokeWidth={1.75}
-      className={filled ? 'fill-accent text-accent-ink' : 'text-fg'}
-    />
-  );
+  const heart = (filled: boolean) => {
+    const icon = (
+      <Heart
+        aria-hidden="true"
+        size={18}
+        strokeWidth={1.75}
+        className={filled ? 'fill-accent-ink text-accent-ink' : 'text-fg'}
+      />
+    );
+    return variant === 'round' ? (
+      <span className="grid size-9 place-items-center rounded-pill bg-overlay shadow-raised transition-colors hover:bg-surface">
+        {icon}
+      </span>
+    ) : (
+      icon
+    );
+  };
   const count = variant === 'pill' && <span aria-hidden="true">{idea.saveCount}</span>;
 
   if (me.data === null) {

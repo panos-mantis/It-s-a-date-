@@ -135,7 +135,22 @@ describe('SaveButton', () => {
       </MemoryRouter>,
     );
     const link = await screen.findByRole('link', { name: `Log in to save ${saved.title}` });
-    expect(link.querySelector('svg')).not.toHaveClass('fill-accent');
+    expect(link.querySelector('svg')).not.toHaveClass('fill-accent-ink');
+  });
+
+  it('a saved heart fills with accent-ink, not coral', async () => {
+    loginAsMaya();
+    const saved = ideaFixtures.find((i) => i.saved)!;
+    renderWithProviders(
+      <MemoryRouter>
+        <SaveButton idea={saved} variant="pill" />
+      </MemoryRouter>,
+    );
+    const button = await screen.findByRole('button', { name: `Save ${saved.title}` });
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    const icon = button.querySelector('svg');
+    expect(icon).toHaveClass('fill-accent-ink', 'text-accent-ink');
+    expect(icon).not.toHaveClass('fill-accent');
   });
 
   it('is named "Save <title>" without "Saved"', async () => {

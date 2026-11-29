@@ -78,7 +78,7 @@ export function SavedTab() {
   const root = useRef<HTMLDivElement>(null);
 
   const all = saved.data?.pages.flatMap((p) => p.items) ?? [];
-  const { items: visible, removed } = savedView(saved.data);
+  const { items: visible, removed, total } = savedView(saved.data);
 
   // After each render, until the target exists: a restored card's heart appears only once the
   // cache has it back.
@@ -174,6 +174,16 @@ export function SavedTab() {
             </Link>
           }
         />
+      )}
+      {total !== undefined && total > 0 && (
+        <p className="mb-6 flex flex-col gap-0.5">
+          <strong className="text-base font-semibold">
+            {total === 1 ? '1 saved idea' : `${total} saved ideas`}
+          </strong>
+          <span className="text-sm text-muted">
+            Use the heart on a card to take it off this list.
+          </span>
+        </p>
       )}
       {all.length > 0 && (
         <div className={ideaGridClasses}>

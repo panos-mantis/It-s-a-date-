@@ -57,7 +57,7 @@ export function Card({
           </div>
         )}
       </div>
-      {action && <div className="absolute right-3 top-3 z-10">{action}</div>}
+      {action && <div className="absolute right-1.5 top-1.5 z-10">{action}</div>}
       <div className="flex flex-col gap-1">
         <div className="flex items-start justify-between gap-3">
           <h3
