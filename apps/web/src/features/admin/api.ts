@@ -21,6 +21,7 @@ import {
 import { api, ApiError } from '../../lib/api';
 import { authKeys } from '../auth/api';
 import { ideaKeys } from '../ideas/api';
+import { savedKeys } from '../ideas/cache';
 
 export const adminKeys = {
   all: ['admin'] as const,
@@ -54,13 +55,15 @@ export function useAdminIdeas(status: IdeaStatus, q?: string) {
   });
 }
 
-// Everything an idea change touches: the queue and All ideas, Home and detail, the author's list.
+// Everything an idea change touches: the queue and All ideas, Home and detail, the author's list
+// and the saved list.
 // Resolves once the lists on screen have refetched, so a row leaves (or comes back) with the answer.
 function refreshIdeas(queryClient: QueryClient): Promise<unknown> {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: ['admin', 'ideas'] }),
     queryClient.invalidateQueries({ queryKey: ['ideas'] }),
     queryClient.invalidateQueries({ queryKey: ideaKeys.mine }),
+    queryClient.invalidateQueries({ queryKey: savedKeys.list }),
   ]);
 }
 

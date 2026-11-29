@@ -143,6 +143,16 @@ describe('Admin', () => {
     );
   });
 
+  it('an idea change also refreshes the saved list', async () => {
+    const { user, queryClient } = await openAdmin();
+    await queue();
+    const spy = vi.spyOn(queryClient, 'invalidateQueries');
+    await user.click(within(rowOf('Sunday pastry walk')).getByRole('button', { name: 'Approve' }));
+    await screen.findByText('Idea approved');
+    const keys = spy.mock.calls.map(([filters]) => filters?.queryKey);
+    expect(keys).toContainEqual(['me', 'saved']);
+  });
+
   it('a failed approve keeps the row and says so', async () => {
     server.use(
       http.patch('*/api/v1/admin/ideas/:id', () =>
