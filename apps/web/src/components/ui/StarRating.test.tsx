@@ -37,6 +37,17 @@ describe('StarRating', () => {
     expect(screen.getByText('No ratings yet. Be the first.')).toBeInTheDocument();
   });
 
+  it.each(['card', 'detail'] as const)(
+    '%s format draws a coral star with a coral-ink edge',
+    (format) => {
+      const { container } = render(<StarRating value={4.7} count={89} format={format} />);
+      const star = container.querySelector('svg');
+      expect(star).toHaveClass('fill-accent', 'text-accent-ink');
+      expect(star).not.toHaveClass('fill-fg');
+      expect(star).not.toHaveClass('text-fg');
+    },
+  );
+
   describe('StarRatingInput', () => {
     const props = { legend: 'Rate this idea', note: 'Pick a star to rate it.' };
 
@@ -139,7 +150,7 @@ describe('StarRating', () => {
       rerender(<StarRatingInput value={2} busy onCommit={() => {}} {...props} />);
       rerender(<StarRatingInput value={2} onCommit={() => {}} {...props} />);
       const filled = [...container.querySelectorAll('svg')].map((s) =>
-        s.classList.contains('fill-fg'),
+        s.classList.contains('fill-accent'),
       );
       expect(filled).toEqual([true, true, false, false, false]);
     });
@@ -190,11 +201,13 @@ describe('StarRating', () => {
       expect(screen.getByLabelText('5 stars')).toHaveFocus();
     });
 
-    it('empty stars use text-muted', () => {
+    it('filled stars are coral with a coral-ink edge, empty stars text-muted', () => {
       const { container } = render(<StarRatingInput value={2} onCommit={() => {}} {...props} />);
       const stars = container.querySelectorAll('svg');
       expect(stars).toHaveLength(5);
-      expect(stars[0]).toHaveClass('text-fg');
+      expect(stars[0]).toHaveClass('fill-accent', 'text-accent-ink');
+      expect(stars[0]).not.toHaveClass('fill-fg');
+      expect(stars[4]).not.toHaveClass('fill-accent');
       expect(stars[4]).toHaveClass('text-muted');
       expect(stars[4]).not.toHaveClass('text-border');
     });

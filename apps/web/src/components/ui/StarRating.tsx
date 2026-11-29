@@ -23,7 +23,12 @@ export function StarRating({
   if (format === 'detail') {
     return (
       <span className={cn('inline-flex items-center gap-1.5 text-sm text-fg', className)}>
-        <Star aria-hidden="true" size={16} strokeWidth={1.75} className="fill-fg text-fg" />
+        <Star
+          aria-hidden="true"
+          size={16}
+          strokeWidth={1.75}
+          className="fill-accent text-accent-ink"
+        />
         <span aria-hidden="true">
           {average} · {count} {noun}
         </span>
@@ -33,7 +38,12 @@ export function StarRating({
   }
   return (
     <span className={cn('inline-flex items-center gap-1 text-sm', className)}>
-      <Star aria-hidden="true" size={13} strokeWidth={1.75} className="fill-fg text-fg" />
+      <Star
+        aria-hidden="true"
+        size={13}
+        strokeWidth={1.75}
+        className="fill-accent text-accent-ink"
+      />
       <span aria-hidden="true">
         <span className="font-semibold text-fg">{average}</span>{' '}
         <span className="text-muted">({count})</span>
@@ -158,7 +168,7 @@ export function StarRatingInput({
               strokeWidth={1.75}
               className={cn(
                 'rounded-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-[3px] peer-focus-visible:outline-accent-ink motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-friendly',
-                n <= display ? 'fill-fg text-fg' : 'text-muted',
+                n <= display ? 'fill-accent text-accent-ink' : 'text-muted',
               )}
             />
           </label>
