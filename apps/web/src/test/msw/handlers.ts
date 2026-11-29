@@ -1,5 +1,6 @@
 import { http, HttpResponse, type RequestHandler } from 'msw';
 import { authStore, toDTO } from './auth-store';
+import { engagementHandlers } from './engagement-handlers';
 import { ideasHandlers } from './ideas-handlers';
 
 export { authStore };
@@ -41,4 +42,5 @@ export const handlers: RequestHandler[] = [
     return HttpResponse.json(user);
   }),
   ...ideasHandlers,
+  ...engagementHandlers,
 ];
