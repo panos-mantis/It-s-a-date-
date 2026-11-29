@@ -57,12 +57,12 @@ export function Card({
           </div>
         )}
       </div>
-      {action && <div className="absolute right-3 top-3 z-10">{action}</div>}
+      {action && <div className="absolute right-1.5 top-1.5 z-10">{action}</div>}
       <div className="flex flex-col gap-1">
         <div className="flex items-start justify-between gap-3">
           <h3
             id={titleId}
-            className="line-clamp-2 font-display text-xl font-semibold leading-[1.2] tracking-[-0.01em] text-fg"
+            className="line-clamp-2 min-w-0 font-display text-xl font-semibold leading-[1.2] tracking-[-0.01em] text-fg [overflow-wrap:anywhere]"
           >
             {href ? (
               <Link to={href} className="rounded-sm after:absolute after:inset-0">

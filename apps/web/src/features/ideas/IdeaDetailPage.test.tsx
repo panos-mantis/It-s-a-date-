@@ -4,6 +4,9 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { expectNoAxeViolations } from '../../test/axe';
 import { ideaFixtures } from '../../test/fixtures/ideas';
+import { mayaId } from '../../test/fixtures/users';
+import { engagementStore } from '../../test/msw/engagement-handlers';
+import { authStore } from '../../test/msw/handlers';
 import { ideaStore } from '../../test/msw/ideas-handlers';
 import { server } from '../../test/msw/server';
 import { renderApp } from '../../test/render';
@@ -52,8 +55,7 @@ describe('Detail', () => {
     );
     expect(screen.getByRole('link', { name: 'All ideas' })).toHaveAttribute('href', '/');
     expect(document.title).toBe("Golden-hour viewpoint drive · It's a Date");
-    // Hearts, the rating panel and places come in later phases.
-    expect(screen.queryByRole('button', { name: /saved/i })).not.toBeInTheDocument();
+    // The rating panel and places come in later phases.
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     expect(screen.queryByText('Find places near me')).not.toBeInTheDocument();
   });
@@ -134,5 +136,54 @@ describe('Detail', () => {
     await screen.findByRole('heading', { level: 1, name: golden.title });
     await waitFor(() => expect(screen.getByRole('main')).toBeInTheDocument());
     await expectNoAxeViolations(container);
+  });
+});
+
+describe('Detail save heart', () => {
+  function loginAsMayaWithUnsavedGolden() {
+    authStore.addUser({ name: 'Maya Chen', email: 'maya.chen@example.com', password: 'secret123' });
+    authStore.loginAs('maya.chen@example.com');
+    ideaStore.set(ideaFixtures.map((i) => (i.id === golden.id ? { ...i, saved: false } : i)));
+    engagementStore.seedSaves(
+      mayaId,
+      ideaFixtures.filter((i) => i.saved && i.id !== golden.id).map((i) => i.id),
+    );
+  }
+
+  it('shows the count on the photo and goes to 277 after a save', async () => {
+    loginAsMayaWithUnsavedGolden();
+    const { user } = renderApp(`/ideas/${golden.id}`);
+    const heart = await screen.findByRole('button', { name: `Save ${golden.title}` });
+    expect(heart).toHaveTextContent('276');
+    await user.click(heart);
+    await waitFor(() => expect(heart).toHaveTextContent('277'));
+    expect(heart).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('logged out it is a login link back to this idea', async () => {
+    renderApp(`/ideas/${golden.id}`);
+    const link = await screen.findByRole('link', { name: `Log in to save ${golden.title}` });
+    expect(link).toHaveAttribute(
+      'href',
+      `/login?next=${encodeURIComponent(`/ideas/${golden.id}`)}&reason=save`,
+    );
+  });
+
+  it('has no axe violations with the heart', async () => {
+    loginAsMayaWithUnsavedGolden();
+    const { container } = renderApp(`/ideas/${golden.id}`);
+    await screen.findByRole('button', { name: `Save ${golden.title}` });
+    await expectNoAxeViolations(container);
+  });
+
+  it('shows the rating panel after the description', async () => {
+    loginAsMayaWithUnsavedGolden();
+    renderApp(`/ideas/${golden.id}`);
+    expect(await screen.findByRole('group', { name: 'Your rating' })).toBeInTheDocument();
+  });
+
+  it('logged out the page offers "Log in to rate"', async () => {
+    renderApp(`/ideas/${golden.id}`);
+    expect(await screen.findByRole('link', { name: 'Log in to rate' })).toBeInTheDocument();
   });
 });

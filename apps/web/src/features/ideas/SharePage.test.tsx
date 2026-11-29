@@ -44,11 +44,11 @@ async function pickPhoto(name = 'pastry-walk.jpg') {
 
 async function fillAll(user: UserEvent) {
   await pickPhoto();
-  await user.type(screen.getByLabelText('Title'), 'Sunday pastry walk');
-  await user.type(
-    screen.getByLabelText('Description'),
-    'Pick three bakeries within walking distance and buy one pastry at each.',
-  );
+  // Pasted, not typed: a re-render per keystroke made this slow enough to time out under load.
+  await user.click(screen.getByLabelText('Title'));
+  await user.paste('Sunday pastry walk');
+  await user.click(screen.getByLabelText('Description'));
+  await user.paste('Pick three bakeries within walking distance and buy one pastry at each.');
   await user.click(screen.getByRole('button', { name: 'Food' }));
   await user.click(screen.getByRole('button', { name: 'Adventure' }));
   await user.selectOptions(screen.getByLabelText('Place type'), 'cafe');

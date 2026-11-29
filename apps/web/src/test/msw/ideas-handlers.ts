@@ -19,6 +19,7 @@ import { ideaFixtures } from '../fixtures/ideas';
 import { tagFixtures } from '../fixtures/tags';
 import { mayaId, userFixtures } from '../fixtures/users';
 import { authStore } from './auth-store';
+import { engagementStore } from './engagement-handlers';
 
 let ideas: IdeaDTO[] = ideaFixtures.map((i) => ({ ...i }));
 let tags: TagDTO[] = [...tagFixtures];
@@ -33,6 +34,7 @@ export const ideaStore = {
   reset(): void {
     ideas = ideaFixtures.map((i) => ({ ...i }));
     createdCount = 0;
+    engagementStore.reset();
   },
   all: (): IdeaDTO[] => ideas,
   set(next: IdeaDTO[]): void {

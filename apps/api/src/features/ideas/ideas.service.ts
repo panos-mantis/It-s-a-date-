@@ -6,7 +6,7 @@ import { isOwnImage } from '../../lib/images.js';
 import type { AuthContext } from '../../types/auth.js';
 import { tagsRepository } from '../tags/tags.repository.js';
 import { toIdeaDTOs } from './ideas.mapper.js';
-import { creatorIdOf, ideasRepository } from './ideas.repository.js';
+import { creatorIdOf, ideasRepository, type PopulatedIdea } from './ideas.repository.js';
 
 export const ideasService = {
   async listApproved(query: IdeaQuery, viewer?: AuthContext): Promise<Paginated<IdeaDTO>> {
@@ -41,6 +41,21 @@ export const ideasService = {
       (viewer !== undefined && (viewer.role === 'admin' || viewer.userId === creatorIdOf(idea)));
     if (!allowed) throw notFound('Idea not found');
     const [dto] = await toIdeaDTOs([idea], viewer?.userId);
+    return dto!;
+  },
+
+  /** Rating and saving apply to approved ideas only; anything else is a 404. */
+  async getApproved(id: string): Promise<PopulatedIdea> {
+    const idea = await ideasRepository.findById(id);
+    if (!idea || idea.status !== 'approved') throw notFound('Idea not found');
+    return idea;
+  },
+
+  /** Re-reads the idea (fresh stats) and maps it for the viewer. */
+  async dtoFor(id: string, viewerId: string): Promise<IdeaDTO> {
+    const idea = await ideasRepository.findById(id);
+    if (!idea) throw notFound('Idea not found');
+    const [dto] = await toIdeaDTOs([idea], viewerId);
     return dto!;
   },
 

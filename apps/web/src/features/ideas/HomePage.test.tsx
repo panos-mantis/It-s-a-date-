@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations } from '../../test/axe';
 import { ideaFixtures } from '../../test/fixtures/ideas';
+import { authStore } from '../../test/msw/handlers';
 import { ideaStore } from '../../test/msw/ideas-handlers';
 import { server } from '../../test/msw/server';
 import { renderApp } from '../../test/render';
@@ -447,5 +448,64 @@ describe('SearchSheet', () => {
     await screen.findByRole('button', { name: 'Food' });
     await user.click(screen.getByRole('button', { name: /Find a date idea/ }));
     await expectNoAxeViolations(document.body);
+  });
+});
+
+describe('Home hearts', () => {
+  function loginAsMaya() {
+    authStore.addUser({ name: 'Maya Chen', email: 'maya.chen@example.com', password: 'secret123' });
+    authStore.loginAs('maya.chen@example.com');
+  }
+
+  it('gives every card one heart button', async () => {
+    loginAsMaya();
+    renderApp('/');
+    await findGrid();
+    await screen.findAllByRole('button', { name: /^Save / });
+    const cards = screen.getAllByRole('article');
+    for (const c of cards) {
+      expect(within(c).getAllByRole('button', { name: /^Save / })).toHaveLength(1);
+    }
+  });
+
+  it('logged out the hearts are login links', async () => {
+    renderApp('/');
+    await findGrid();
+    expect(await screen.findAllByRole('link', { name: /^Log in to save / })).not.toHaveLength(0);
+  });
+
+  it('a heart tap while Show more is loading keeps the new page', async () => {
+    loginAsMaya();
+    ideaStore.set(manyIdeas(30));
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.get('*/api/v1/ideas', async ({ request }) => {
+        if (new URL(request.url).searchParams.get('page') === '2') await held;
+        return undefined;
+      }),
+    );
+    const { user } = renderApp('/');
+    const heart = await screen.findByRole('button', { name: 'Save Idea number 1' });
+
+    await user.click(screen.getByRole('button', { name: 'Show more' }));
+    await user.click(heart);
+    expect(await screen.findByText("Saved. You'll find it on your profile.")).toBeInTheDocument();
+    release();
+
+    expect(await screen.findByRole('link', { name: 'Idea number 30' })).toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(30);
+    expect(screen.getByRole('button', { name: 'Save Idea number 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('has no axe violations with hearts', async () => {
+    loginAsMaya();
+    const { container } = renderApp('/');
+    await findGrid();
+    await screen.findAllByRole('button', { name: /^Save / });
+    await expectNoAxeViolations(container);
   });
 });

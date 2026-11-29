@@ -17,6 +17,18 @@ export const ratingsRepository = {
     return row ? { avg: row.avg, count: row.count } : { avg: 0, count: 0 };
   },
 
+  async upsert(ideaId: string, userId: string, value: number): Promise<void> {
+    await RatingModel.updateOne(
+      { idea: ideaId, user: userId },
+      { $set: { value } },
+      { upsert: true },
+    ).exec();
+  },
+
+  async remove(ideaId: string, userId: string): Promise<void> {
+    await RatingModel.deleteOne({ idea: ideaId, user: userId }).exec();
+  },
+
   async deleteForIdea(ideaId: string): Promise<void> {
     await RatingModel.deleteMany({ idea: ideaId }).exec();
   },
