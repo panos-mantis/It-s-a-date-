@@ -3,7 +3,7 @@ import { useLocation } from 'react-router';
 import { Tabs } from '../../components/ui';
 import { useMe } from '../auth/api';
 import { useMyIdeas } from '../ideas/api';
-import { useSavedIdeas } from '../saves/api';
+import { savedView, useSavedIdeas } from '../saves/api';
 import { SavedTab } from './SavedTab';
 import { YourIdeasTab } from './YourIdeasTab';
 
@@ -91,7 +91,7 @@ export function ProfilePage() {
             label: (
               <>
                 Saved{' '}
-                <CountBadge total={saved.isSuccess ? saved.data.pages[0]?.total : undefined} />
+                <CountBadge total={saved.isSuccess ? savedView(saved.data).total : undefined} />
               </>
             ),
             panel: <SavedTab />,

@@ -7,67 +7,55 @@ import { paths } from '../../app/paths';
 import { useShowMore } from '../../lib/use-show-more';
 import { IdeaCard, ideaGridClasses } from '../ideas/IdeaGrid';
 import { SaveButton } from '../saves/SaveButton';
-import { useSavedIdeas, useToggleSave } from '../saves/api';
+import { savedView, useSavedIdeas, useToggleSave } from '../saves/api';
 
+/** Where focus goes once it can: a card's heart, or the panel itself (`null`). */
 type Focus = { id: string | null };
 
 /**
- * One saved card. It owns its own save mutation, so the request, its toasts and the Undo outlive
- * the card being hidden: a hidden card stays mounted and renders nothing.
+ * One saved card. An un-saved idea keeps `saved: false` in the cache and renders nothing, so
+ * Undo brings it back in place. The toasts hang off the request's promise, which settles even
+ * after the tab has unmounted (switching tabs, leaving the page).
  */
 function SavedCard({
   idea,
   now,
-  hidden,
   onHide,
-  onShow,
+  onFocusHeart,
 }: {
   idea: IdeaDTO;
   now: number;
-  hidden: boolean;
   onHide: (id: string) => void;
-  onShow: (id: string, focus: boolean) => void;
+  onFocusHeart: (id: string) => void;
 }) {
   const toggle = useToggleSave(idea.id);
   const toast = useToast();
 
-  function undo() {
-    onShow(idea.id, true);
-    toggle.mutate(
-      { save: true },
-      {
-        onSuccess: () => toast.show('Back in your saved ideas.', { tone: 'success' }),
-        onError: () => {
-          onHide(idea.id);
-          toast.show("We couldn't save that. Try again.", { tone: 'error' });
-        },
-      },
+  function save(focusHeart: boolean) {
+    if (focusHeart) onFocusHeart(idea.id);
+    void toggle.mutateAsync({ save: true }).then(
+      () => toast.show('Back in your saved ideas.', { tone: 'success' }),
+      () => toast.show("We couldn't save that. Try again.", { tone: 'error' }),
     );
   }
 
   function change(next: boolean) {
     if (next) {
-      toggle.mutate({ save: true });
+      save(false);
       return;
     }
     onHide(idea.id);
-    toggle.mutate(
-      { save: false },
-      {
-        onSuccess: () =>
-          toast.show('Removed from your saved ideas.', {
-            tone: 'info',
-            action: { label: 'Undo', onAction: undo },
-          }),
-        onError: () => {
-          onShow(idea.id, false);
-          toast.show("We couldn't remove that. Try again.", { tone: 'error' });
-        },
-      },
+    void toggle.mutateAsync({ save: false }).then(
+      () =>
+        toast.show('Removed from your saved ideas.', {
+          tone: 'info',
+          action: { label: 'Undo', onAction: () => save(true) },
+        }),
+      () => toast.show("We couldn't remove that. Try again.", { tone: 'error' }),
     );
   }
 
-  if (hidden) return null;
+  if (!idea.saved) return null;
   return (
     <IdeaCard
       idea={idea}
@@ -83,40 +71,56 @@ function SavedCard({
 
 export function SavedTab() {
   const saved = useSavedIdeas();
-  const showMore = useShowMore(saved, 'ideas');
   const [now] = useState(Date.now);
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
-  const [focus, setFocus] = useState<Focus | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const pendingFocus = useRef<Focus | null>(null);
+  const [, setFocusRequest] = useState(0);
   const root = useRef<HTMLDivElement>(null);
 
-  const items = saved.data?.pages.flatMap((p) => p.items) ?? [];
+  const all = saved.data?.pages.flatMap((p) => p.items) ?? [];
+  const { items: visible, removed } = savedView(saved.data);
 
-  // Runs after the render that hid or restored a card, when its neighbour's heart exists.
+  // After each render, until the target exists: a restored card's heart appears only once the
+  // cache has it back.
   useEffect(() => {
-    if (!focus) return;
+    const want = pendingFocus.current;
+    if (!want) return;
     const target =
-      focus.id === null
+      want.id === null
         ? root.current?.closest<HTMLElement>('[role="tabpanel"]')
-        : root.current?.querySelector<HTMLElement>(`[data-save-heart="${focus.id}"] button`);
-    target?.focus();
-  }, [focus]);
+        : root.current?.querySelector<HTMLElement>(`[data-save-heart="${want.id}"] button`);
+    if (!target) return;
+    pendingFocus.current = null;
+    target.focus();
+  });
+
+  function requestFocus(focus: Focus) {
+    pendingFocus.current = focus;
+    setFocusRequest((n) => n + 1);
+  }
 
   function hide(id: string) {
-    const visible = items.filter((i) => !hidden.has(i.id));
     const at = visible.findIndex((i) => i.id === id);
     const neighbour = visible[at + 1] ?? visible[at - 1];
-    setHidden((current) => new Set(current).add(id));
-    setFocus({ id: neighbour?.id ?? null });
+    requestFocus({ id: neighbour?.id ?? null });
   }
 
-  function show(id: string, focusHeart: boolean) {
-    setHidden((current) => {
-      const next = new Set(current);
-      next.delete(id);
-      return next;
-    });
-    if (focusHeart) setFocus({ id });
-  }
+  // Each un-save moves every later save up one place on the server, so the next page by number
+  // would skip some. Reload the pages on screen first, then fetch the next one (no request when
+  // the reload shows there is none).
+  const showMore = useShowMore(
+    {
+      fetchNextPage: async () => {
+        if (removed > 0) {
+          setRefreshing(true);
+          const result = await saved.refetch().finally(() => setRefreshing(false));
+          if (result.isError) return { isFetchNextPageError: true };
+        }
+        return saved.fetchNextPage();
+      },
+    },
+    'ideas',
+  );
 
   const heading = <h2 className="sr-only">Saved ideas</h2>;
 
@@ -138,7 +142,7 @@ export function SavedTab() {
     );
   }
 
-  if (saved.isError && items.length === 0) {
+  if (saved.isError && all.length === 0) {
     return (
       <div ref={root} role="alert">
         {heading}
@@ -156,11 +160,10 @@ export function SavedTab() {
     );
   }
 
-  const anyVisible = items.some((i) => !hidden.has(i.id));
   return (
     <div ref={root}>
       {heading}
-      {!anyVisible && (
+      {visible.length === 0 && !saved.hasNextPage && (
         <EmptyState
           icon={Heart}
           title="Nothing saved yet."
@@ -172,25 +175,24 @@ export function SavedTab() {
           }
         />
       )}
-      {items.length > 0 && (
+      {all.length > 0 && (
         <div className={ideaGridClasses}>
-          {items.map((idea) => (
+          {all.map((idea) => (
             <SavedCard
               key={idea.id}
               idea={idea}
               now={now}
-              hidden={hidden.has(idea.id)}
               onHide={hide}
-              onShow={show}
+              onFocusHeart={(id) => requestFocus({ id })}
             />
           ))}
         </div>
       )}
-      {anyVisible && saved.hasNextPage && (
+      {saved.hasNextPage && (
         <div className="mt-12 flex justify-center">
           <Button
             variant="secondary"
-            busy={saved.isFetchingNextPage}
+            busy={refreshing || saved.isFetchingNextPage}
             onClick={() => void showMore()}
           >
             Show more

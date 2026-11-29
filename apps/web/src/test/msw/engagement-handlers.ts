@@ -9,6 +9,7 @@ import { ideaStore } from './ideas-handlers';
 let saves = new Map<string, string[]>();
 let ratings = new Map<string, Map<string, number>>();
 let failure: number | null = null;
+let savedPageSize: number | null = null;
 
 function seed(): void {
   saves = new Map([[mayaId, ideaFixtures.filter((i) => i.saved).map((i) => i.id)]]);
@@ -23,6 +24,7 @@ function seed(): void {
     ],
   ]);
   failure = null;
+  savedPageSize = null;
 }
 seed();
 
@@ -35,6 +37,10 @@ export const engagementStore = {
   /** Sets a user's saves, newest first. */
   seedSaves(userId: string, ideaIds: string[]): void {
     saves.set(userId, [...ideaIds]);
+  },
+  /** Makes `GET /me/saved` answer pages of this size, whatever the client asks for. */
+  savedPageSize(size: number): void {
+    savedPageSize = size;
   },
 };
 
@@ -178,7 +184,7 @@ export const engagementHandlers: RequestHandler[] = [
     if (!user) return errorResponse(401, 'UNAUTHORIZED', 'Please log in');
     const sp = new URL(request.url).searchParams;
     const page = Math.max(1, Number(sp.get('page')) || 1);
-    const pageSize = Math.min(48, Math.max(1, Number(sp.get('pageSize')) || 24));
+    const pageSize = savedPageSize ?? Math.min(48, Math.max(1, Number(sp.get('pageSize')) || 24));
     // Newest save first; ideas that are gone or no longer approved are left out.
     const mine = mySaves(user.id).flatMap((id) => {
       const idea = ideaStore.find(id);

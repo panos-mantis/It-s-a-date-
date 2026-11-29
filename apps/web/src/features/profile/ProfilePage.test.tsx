@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { expectNoAxeViolations } from '../../test/axe';
 import { ideaFixtures } from '../../test/fixtures/ideas';
@@ -268,6 +268,130 @@ describe('Profile tabs and Saved', () => {
     expect(await screen.findByText("We couldn't remove that. Try again.")).toBeInTheDocument();
     expect(await screen.findByRole('heading', { level: 3, name: golden.title })).toBeVisible();
     expect(savedTitles()).toEqual([farmers.title, golden.title, massage.title]);
+  });
+
+  it('two un-saves, then Undo on the first, brings back only the first', async () => {
+    const { user } = renderApp('/profile#saved');
+    await screen.findByRole('heading', { level: 3, name: golden.title });
+    await user.click(screen.getByRole('button', { name: `Save ${golden.title}` }));
+    await screen.findByText('Removed from your saved ideas.');
+    await user.click(screen.getByRole('button', { name: `Save ${massage.title}` }));
+    await waitFor(() =>
+      expect(screen.getAllByText('Removed from your saved ideas.')).toHaveLength(2),
+    );
+    expect(savedTitles()).toEqual([farmers.title]);
+
+    await user.click(screen.getAllByRole('button', { name: 'Undo' })[0]!);
+    expect(await screen.findByText('Back in your saved ideas.')).toBeInTheDocument();
+    expect(savedTitles()).toEqual([farmers.title, golden.title]);
+    expect(screen.getByRole('button', { name: `Save ${golden.title}` })).toHaveFocus();
+  });
+
+  it('un-saving the first card focuses the next heart, the last card the one before', async () => {
+    const { user } = renderApp('/profile#saved');
+    await screen.findByRole('heading', { level: 3, name: golden.title });
+    await user.click(screen.getByRole('button', { name: `Save ${farmers.title}` }));
+    await screen.findByText('Removed from your saved ideas.');
+    expect(screen.getByRole('button', { name: `Save ${golden.title}` })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: `Save ${massage.title}` }));
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { level: 3, name: massage.title })).toBeNull(),
+    );
+    expect(screen.getByRole('button', { name: `Save ${golden.title}` })).toHaveFocus();
+  });
+
+  it('the Saved count follows un-saves and Undo', async () => {
+    const { user } = renderApp('/profile#saved');
+    await screen.findByRole('heading', { level: 3, name: golden.title });
+    expect(screen.getByRole('tab', { name: 'Saved 3' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: `Save ${golden.title}` }));
+    await screen.findByText('Removed from your saved ideas.');
+    expect(await screen.findByRole('tab', { name: 'Saved 2' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await screen.findByText('Back in your saved ideas.');
+    expect(screen.getByRole('tab', { name: 'Saved 3' })).toBeInTheDocument();
+  });
+
+  it('Undo after leaving the tab and coming back says so and lists the idea', async () => {
+    const { user } = renderApp('/profile#saved');
+    await screen.findByRole('heading', { level: 3, name: golden.title });
+    await user.click(screen.getByRole('button', { name: `Save ${golden.title}` }));
+    await screen.findByText('Removed from your saved ideas.');
+
+    await user.click(screen.getByRole('tab', { name: /^Your ideas/ }));
+    await screen.findByRole('heading', { level: 3, name: 'Sunday pastry walk' });
+    // Hold the reload that coming back starts, to see what shows meanwhile.
+    let reloaded = false;
+    server.use(
+      http.get(
+        '*/api/v1/me/saved',
+        async () => {
+          await delay(150);
+          reloaded = true;
+        },
+        { once: true },
+      ),
+    );
+    await user.click(screen.getByRole('tab', { name: /^Saved/ }));
+    // The un-saved card stays hidden while the list reloads.
+    await screen.findByRole('heading', { level: 3, name: farmers.title });
+    expect(screen.queryByRole('heading', { level: 3, name: golden.title })).toBeNull();
+    await waitFor(() => expect(reloaded).toBe(true));
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('Back in your saved ideas.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 3, name: golden.title })).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Saved 3' })).toBeInTheDocument();
+  });
+
+  it('Show more after un-saves lists every remaining saved idea', async () => {
+    const base = ideaFixtures.find((i) => i.status === 'approved')!;
+    const bulk = Array.from({ length: 30 }, (_, i) => ({
+      ...base,
+      id: `64b2${String(i + 1).padStart(20, '0')}`,
+      title: `Saved idea ${i + 1}`,
+    }));
+    ideaStore.set(bulk);
+    engagementStore.seedSaves(
+      mayaId,
+      bulk.map((i) => i.id),
+    );
+    const { user } = renderApp('/profile#saved');
+    await screen.findByRole('heading', { level: 3, name: 'Saved idea 24' });
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(24);
+
+    await user.click(screen.getByRole('button', { name: 'Save Saved idea 1' }));
+    await screen.findByText('Removed from your saved ideas.');
+    await user.click(screen.getByRole('button', { name: 'Save Saved idea 2' }));
+    await waitFor(() =>
+      expect(screen.getAllByText('Removed from your saved ideas.')).toHaveLength(2),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(await screen.findByRole('heading', { level: 3, name: 'Saved idea 30' })).toBeVisible();
+    expect(savedTitles()).toEqual(bulk.slice(2).map((i) => i.title));
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Saved 28' })).toBeInTheDocument();
+  });
+
+  it('un-saving every card on screen still offers Show more, not the empty state', async () => {
+    engagementStore.savedPageSize(2);
+    const { user } = renderApp('/profile#saved');
+    await screen.findByRole('heading', { level: 3, name: golden.title });
+    expect(savedTitles()).toEqual([farmers.title, golden.title]);
+    await user.click(screen.getByRole('button', { name: `Save ${farmers.title}` }));
+    await screen.findByText('Removed from your saved ideas.');
+    await user.click(screen.getByRole('button', { name: `Save ${golden.title}` }));
+    await waitFor(() =>
+      expect(screen.getAllByText('Removed from your saved ideas.')).toHaveLength(2),
+    );
+
+    expect(screen.queryByText('Nothing saved yet.')).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Saved 1' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(await screen.findByRole('heading', { level: 3, name: massage.title })).toBeVisible();
+    expect(savedTitles()).toEqual([massage.title]);
   });
 
   it('un-saving the last card shows the empty state and focuses the panel', async () => {

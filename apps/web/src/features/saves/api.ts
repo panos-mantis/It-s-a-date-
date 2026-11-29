@@ -32,6 +32,32 @@ export function useSavedIdeas() {
   });
 }
 
+/**
+ * The saved list as the person sees it. An un-saved idea stays in the cache with `saved: false`
+ * until the list reloads, so Undo can put it back in place; it is not shown or counted.
+ * `removed` counts those ideas: while there are any, the server's pages have shifted.
+ */
+export function savedView(data: SavedPages | undefined): {
+  items: IdeaDTO[];
+  removed: number;
+  total: number | undefined;
+} {
+  const all = data?.pages.flatMap((p) => p.items) ?? [];
+  const items = all.filter((i) => i.saved);
+  const removed = all.length - items.length;
+  const serverTotal = data?.pages.at(-1)?.total;
+  return {
+    items,
+    removed,
+    total: serverTotal === undefined ? undefined : Math.max(0, serverTotal - removed),
+  };
+}
+
+function inSavedList(queryClient: QueryClient, id: string): boolean {
+  const data = queryClient.getQueryData<SavedPages>(savedKeys.list);
+  return data?.pages.some((p) => p.items.some((i) => i.id === id)) ?? false;
+}
+
 /** Lists whose "Show more" is in flight. Cancelling one loses the page, so it is run again. */
 function loadingMore(queryClient: QueryClient) {
   return IDEA_LIST_KEYS.flatMap((queryKey) =>
@@ -94,7 +120,7 @@ export function useToggleSave(id: string) {
         burst.rollback();
       }
     },
-    onSuccess: (idea) => {
+    onSuccess: (idea, { save }) => {
       if (othersPending()) {
         const burst = bursts.get(id);
         if (burst) burst.settled = true;
@@ -102,8 +128,13 @@ export function useToggleSave(id: string) {
       }
       bursts.delete(id);
       patchIdea(queryClient, id, () => idea);
-      // The saved list is left as it is, so an un-saved card can be undone in place.
-      return queryClient.invalidateQueries({ queryKey: savedKeys.list, refetchType: 'none' });
+      // The saved list keeps an un-saved card (hidden) so Undo can put it back in place. A save
+      // the list no longer holds, such as an Undo after the list reloaded, has to be fetched.
+      const fetchNow = save && !inSavedList(queryClient, id);
+      return queryClient.invalidateQueries({
+        queryKey: savedKeys.list,
+        refetchType: fetchNow ? 'active' : 'none',
+      });
     },
   });
 }
