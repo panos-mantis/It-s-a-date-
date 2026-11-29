@@ -4,6 +4,7 @@ import { cleanup } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, expect } from 'vitest';
 import { authStore } from './msw/handlers';
 import { resetIdeasStores } from './msw/ideas-handlers';
+import { placesStore } from './msw/places-handlers';
 import { server } from './msw/server';
 
 // Explicit extend (instead of '@testing-library/jest-dom/vitest') so the matchers attach to the
@@ -35,6 +36,7 @@ afterEach(() => {
   server.resetHandlers();
   authStore.reset();
   resetIdeasStores();
+  placesStore.reset();
 });
 
 afterAll(() => server.close());
