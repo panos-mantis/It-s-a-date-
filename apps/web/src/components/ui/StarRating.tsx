@@ -77,7 +77,10 @@ export function StarRatingInput({
   // Show the committed value again whenever it changes or a save ends (a failed save keeps it).
   if (seen.value !== value || seen.busy !== busy) {
     setSeen({ value, busy });
-    if (!busy) setShown(value ?? 0);
+    if (!busy) {
+      setShown(value ?? 0);
+      setHover(null);
+    }
   }
 
   function commit(next: number) {
@@ -86,12 +89,15 @@ export function StarRatingInput({
   }
 
   function keyDown(event: KeyboardEvent<HTMLFieldSetElement>) {
+    const target = event.target;
+    // Only the stars act on keys; a button in the note keeps its own Enter and Space.
+    if (!(target instanceof HTMLInputElement) || target.type !== 'radio') return;
     if (ARROWS.has(event.key)) {
       arrowing.current = true;
     } else if (event.key === 'Enter') {
       event.preventDefault();
       commit(shown);
-    } else if (event.key === ' ' && (event.target as HTMLInputElement).checked) {
+    } else if (event.key === ' ' && target.checked) {
       // Space on an unchecked star checks it natively and commits through onChange.
       event.preventDefault();
       commit(shown);
@@ -112,7 +118,10 @@ export function StarRatingInput({
         arrowing.current = false;
       }}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) commit(shown);
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        arrowing.current = false;
+        setHover(null);
+        commit(shown);
       }}
     >
       <legend className="mb-1 p-0 text-sm font-semibold text-fg">{legend}</legend>
@@ -130,6 +139,7 @@ export function StarRatingInput({
               checked={shown === n}
               onChange={() => {
                 setShown(n);
+                setHover(null);
                 if (!arrowing.current) commit(n);
               }}
               className="peer sr-only"

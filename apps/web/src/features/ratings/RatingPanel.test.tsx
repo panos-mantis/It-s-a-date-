@@ -139,6 +139,15 @@ describe('RatingPanel', () => {
     expect(screen.queryByRole('group')).not.toBeInTheDocument();
   });
 
+  it('Enter on Remove rating clears it', async () => {
+    loginAsMaya();
+    const { user } = renderPanel(rated.id);
+    await screen.findByRole('group', { name: 'Your rating' });
+    screen.getByRole('button', { name: 'Remove rating' }).focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('Rating removed')).toBeInTheDocument();
+  });
+
   it('Remove rating clears it', async () => {
     loginAsMaya();
     const { user, container } = renderPanel(rated.id);

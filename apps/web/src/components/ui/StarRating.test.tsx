@@ -130,6 +130,38 @@ describe('StarRating', () => {
       expect(screen.getByLabelText('3 stars')).toHaveFocus();
     });
 
+    it('after a hover and click, a failed save paints the old stars again', async () => {
+      const user = userEvent.setup();
+      const { container, rerender } = render(
+        <StarRatingInput value={2} onCommit={() => {}} {...props} />,
+      );
+      await user.click(screen.getByLabelText('5 stars'));
+      rerender(<StarRatingInput value={2} busy onCommit={() => {}} {...props} />);
+      rerender(<StarRatingInput value={2} onCommit={() => {}} {...props} />);
+      const filled = [...container.querySelectorAll('svg')].map((s) =>
+        s.classList.contains('fill-fg'),
+      );
+      expect(filled).toEqual([true, true, false, false, false]);
+    });
+
+    it('Enter on a button in the note still activates it', async () => {
+      const onCommit = vi.fn();
+      const onClick = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <StarRatingInput
+          value={2}
+          onCommit={onCommit}
+          legend="Your rating"
+          note={<button onClick={onClick}>Remove rating</button>}
+        />,
+      );
+      screen.getByRole('button', { name: 'Remove rating' }).focus();
+      await user.keyboard('{Enter}');
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(onCommit).not.toHaveBeenCalled();
+    });
+
     it('shows the old value again once a save fails', async () => {
       const user = userEvent.setup();
       const { rerender } = render(<StarRatingInput value={2} onCommit={() => {}} {...props} />);
