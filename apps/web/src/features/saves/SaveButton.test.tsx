@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query';
+import { defaultScheduler, notifyManager, type QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { http } from 'msw';
 import { useState } from 'react';
@@ -143,6 +143,44 @@ describe('SaveButton', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(calls).toBe(1);
     expect(screen.getAllByText("Saved. You'll find it on your profile.")).toHaveLength(1);
+  });
+
+  it('a click after a save settles but before the re-render does not save again', async () => {
+    // CI race: the request settles (clearing the guard) before React re-renders the button,
+    // so the click handler still sees `saved: false`. Hold TanStack's notifications to force it.
+    loginAsMaya();
+    let puts = 0;
+    let deletes = 0;
+    server.use(
+      http.put('*/api/v1/ideas/:id/save', () => {
+        puts += 1;
+      }),
+      http.delete('*/api/v1/ideas/:id/save', () => {
+        deletes += 1;
+      }),
+    );
+    renderButton();
+    const button = await screen.findByRole('button', { name: `Save ${golden.title}` });
+    const held: Array<() => void> = [];
+    notifyManager.setScheduler((callback) => {
+      held.push(callback);
+    });
+    try {
+      act(() => {
+        fireEvent.click(button);
+      });
+      await screen.findByText("Saved. You'll find it on your profile.");
+      expect(button).toHaveAttribute('aria-pressed', 'false'); // still the stale render
+      act(() => {
+        fireEvent.click(button);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(puts).toBe(1);
+      expect(deletes).toBe(0); // the gap click is ignored, not taken as an unsave
+    } finally {
+      notifyManager.setScheduler(defaultScheduler);
+      act(() => held.splice(0).forEach((callback) => callback()));
+    }
   });
 
   it('after a save settles, the next click goes through', async () => {
