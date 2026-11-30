@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { http } from 'msw';
+import { useState } from 'react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../lib/query-client';
@@ -155,6 +156,54 @@ describe('SaveButton', () => {
     await user.click(button);
     expect(await screen.findByText('Removed from your saved ideas.')).toBeInTheDocument();
     expect(button).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('a save still in flight for one idea does not block the button once it shows another', async () => {
+    // Back/forward can keep the button mounted with a new idea; its mutation key changes, so the
+    // old request's onSettled never reaches this button.
+    loginAsMaya();
+    const other = ideaFixtures.find((i) => !i.saved && i.id !== golden.id)!;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let otherCalls = 0;
+    server.use(
+      http.put('*/api/v1/ideas/:id/save', async ({ params }) => {
+        if (params.id === golden.id) await held;
+        else otherCalls += 1;
+      }),
+    );
+    function Switcher() {
+      const [id, setId] = useState(golden.id);
+      const { data } = useIdea(id);
+      // Both ideas cached, as after visiting both: switching keeps the button mounted.
+      const cachedOther = useIdea(other.id);
+      return (
+        <>
+          <button type="button" disabled={!cachedOther.data} onClick={() => setId(other.id)}>
+            Show other
+          </button>
+          {data && <SaveButton idea={data} variant="round" />}
+        </>
+      );
+    }
+    const { user } = renderWithProviders(
+      <MemoryRouter>
+        <Switcher />
+      </MemoryRouter>,
+    );
+    try {
+      await user.click(await screen.findByRole('button', { name: `Save ${golden.title}` }));
+      const show = screen.getByRole('button', { name: 'Show other' });
+      await waitFor(() => expect(show).toBeEnabled());
+      await user.click(show);
+      await user.click(await screen.findByRole('button', { name: `Save ${other.title}` }));
+      expect(await screen.findByText("Saved. You'll find it on your profile.")).toBeInTheDocument();
+      expect(otherCalls).toBe(1);
+    } finally {
+      release();
+    }
   });
 
   it('logged out it is a link', async () => {

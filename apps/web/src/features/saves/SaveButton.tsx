@@ -32,7 +32,9 @@ export function SaveButton({ idea, variant, onToggle }: Props) {
   const toggle = useToggleSave(idea.id);
   const { pathname, search, hash } = useLocation();
   const descId = useId();
-  const inFlight = useRef(false);
+  // The id of the idea whose save is in flight. Keyed by id: if the button is re-used for another
+  // idea, the mutation key changes, TanStack resets the observer, and the old onSettled never runs.
+  const inFlight = useRef<string | null>(null);
   const className = cn(base, shapes[variant]);
 
   const heart = (filled: boolean) => {
@@ -81,8 +83,9 @@ export function SaveButton({ idea, variant, onToggle }: Props) {
     }
     // `toggle.isPending` comes from the last render: two clicks before a re-render would both
     // pass it with the same stale `idea.saved`. The ref is set synchronously.
-    if (inFlight.current) return;
-    inFlight.current = true;
+    const id = idea.id;
+    if (inFlight.current === id) return;
+    inFlight.current = id;
     toggle.mutate(
       { save: next },
       {
@@ -92,7 +95,7 @@ export function SaveButton({ idea, variant, onToggle }: Props) {
             : toast.show('Removed from your saved ideas.', { tone: 'info' }),
         onError: () => toast.show("We couldn't save that. Try again.", { tone: 'error' }),
         onSettled: () => {
-          inFlight.current = false;
+          if (inFlight.current === id) inFlight.current = null;
         },
       },
     );
