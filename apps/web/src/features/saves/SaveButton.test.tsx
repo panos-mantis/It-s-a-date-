@@ -1,6 +1,7 @@
-import type { QueryClient } from '@tanstack/react-query';
-import { screen, waitFor } from '@testing-library/react';
+import { defaultScheduler, notifyManager, type QueryClient } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { http } from 'msw';
+import { useState } from 'react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../lib/query-client';
@@ -115,6 +116,132 @@ describe('SaveButton', () => {
     await screen.findByText("Saved. You'll find it on your profile.");
     expect(calls).toBe(1);
     expect(button).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('two clicks before React re-renders still send one request', async () => {
+    // A slow machine can deliver both clicks of a double click before the first one's pending
+    // state renders. One act() holds back every render until both clicks are in.
+    loginAsMaya();
+    let calls = 0;
+    server.use(
+      http.put('*/api/v1/ideas/:id/save', () => {
+        calls += 1;
+      }),
+      http.delete('*/api/v1/ideas/:id/save', () => {
+        calls += 1;
+      }),
+    );
+    renderButton();
+    const button = await screen.findByRole('button', { name: `Save ${golden.title}` });
+    act(() => {
+      fireEvent.click(button);
+      fireEvent.click(button);
+    });
+    await screen.findByText("Saved. You'll find it on your profile.");
+    await waitFor(() => expect(button).toHaveAttribute('aria-pressed', 'true'));
+    // Give a second request, had one been sent, time to land and toast.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(calls).toBe(1);
+    expect(screen.getAllByText("Saved. You'll find it on your profile.")).toHaveLength(1);
+  });
+
+  it('a click after a save settles but before the re-render does not save again', async () => {
+    // CI race: the request settles (clearing the guard) before React re-renders the button,
+    // so the click handler still sees `saved: false`. Hold TanStack's notifications to force it.
+    loginAsMaya();
+    let puts = 0;
+    let deletes = 0;
+    server.use(
+      http.put('*/api/v1/ideas/:id/save', () => {
+        puts += 1;
+      }),
+      http.delete('*/api/v1/ideas/:id/save', () => {
+        deletes += 1;
+      }),
+    );
+    renderButton();
+    const button = await screen.findByRole('button', { name: `Save ${golden.title}` });
+    const held: Array<() => void> = [];
+    notifyManager.setScheduler((callback) => {
+      held.push(callback);
+    });
+    try {
+      act(() => {
+        fireEvent.click(button);
+      });
+      await screen.findByText("Saved. You'll find it on your profile.");
+      expect(button).toHaveAttribute('aria-pressed', 'false'); // still the stale render
+      act(() => {
+        fireEvent.click(button);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(puts).toBe(1);
+      expect(deletes).toBe(0); // the gap click is ignored, not taken as an unsave
+    } finally {
+      notifyManager.setScheduler(defaultScheduler);
+      act(() => held.splice(0).forEach((callback) => callback()));
+    }
+  });
+
+  it('after a save settles, the next click goes through', async () => {
+    loginAsMaya();
+    const { user } = renderButton();
+    const button = await screen.findByRole('button', { name: `Save ${golden.title}` });
+    act(() => {
+      fireEvent.click(button);
+    });
+    await screen.findByText("Saved. You'll find it on your profile.");
+    await user.click(button);
+    expect(await screen.findByText('Removed from your saved ideas.')).toBeInTheDocument();
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('a save still in flight for one idea does not block the button once it shows another', async () => {
+    // Back/forward can keep the button mounted with a new idea; its mutation key changes, so the
+    // old request's onSettled never reaches this button.
+    loginAsMaya();
+    const other = ideaFixtures.find((i) => !i.saved && i.id !== golden.id)!;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let otherCalls = 0;
+    server.use(
+      http.put('*/api/v1/ideas/:id/save', async ({ params }) => {
+        if (params.id === golden.id) await held;
+        else otherCalls += 1;
+      }),
+    );
+    function Switcher() {
+      const [id, setId] = useState(golden.id);
+      const { data } = useIdea(id);
+      // Both ideas cached, as after visiting both: switching keeps the button mounted.
+      const cachedOther = useIdea(other.id);
+      return (
+        <>
+          <button type="button" disabled={!cachedOther.data} onClick={() => setId(other.id)}>
+            Show other
+          </button>
+          {data && <SaveButton idea={data} variant="round" />}
+        </>
+      );
+    }
+    const { user } = renderWithProviders(
+      <MemoryRouter>
+        <Switcher />
+      </MemoryRouter>,
+    );
+    try {
+      await user.click(await screen.findByRole('button', { name: `Save ${golden.title}` }));
+      const show = screen.getByRole('button', { name: 'Show other' });
+      await waitFor(() => expect(show).toBeEnabled());
+      await user.click(show);
+      await user.click(await screen.findByRole('button', { name: `Save ${other.title}` }));
+      expect(await screen.findByText("Saved. You'll find it on your profile.")).toBeInTheDocument();
+      expect(otherCalls).toBe(1);
+    } finally {
+      release();
+    }
   });
 
   it('logged out it is a link', async () => {

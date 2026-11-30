@@ -23,7 +23,12 @@ export function StarRating({
   if (format === 'detail') {
     return (
       <span className={cn('inline-flex items-center gap-1.5 text-sm text-fg', className)}>
-        <Star aria-hidden="true" size={16} strokeWidth={1.75} className="fill-fg text-fg" />
+        <Star
+          aria-hidden="true"
+          size={16}
+          strokeWidth={1.75}
+          className="fill-accent text-accent-ink"
+        />
         <span aria-hidden="true">
           {average} · {count} {noun}
         </span>
@@ -33,7 +38,12 @@ export function StarRating({
   }
   return (
     <span className={cn('inline-flex items-center gap-1 text-sm', className)}>
-      <Star aria-hidden="true" size={13} strokeWidth={1.75} className="fill-fg text-fg" />
+      <Star
+        aria-hidden="true"
+        size={13}
+        strokeWidth={1.75}
+        className="fill-accent text-accent-ink"
+      />
       <span aria-hidden="true">
         <span className="font-semibold text-fg">{average}</span>{' '}
         <span className="text-muted">({count})</span>
@@ -59,6 +69,7 @@ export function StarRatingInput({
   legend,
   note,
   describedBy,
+  resetKey = 0,
 }: {
   value: number | null;
   onCommit: (value: Rating) => void;
@@ -66,18 +77,24 @@ export function StarRatingInput({
   legend: string;
   note: ReactNode;
   describedBy?: string;
+  /**
+   * Change it to show `value` again, e.g. when a save fails. A failure can land before any
+   * render with `busy` set, so the busy-to-idle reset below can't be relied on alone.
+   */
+  resetKey?: number;
 }) {
   const name = useId();
   const noteId = useId();
   const [shown, setShown] = useState(value ?? 0);
   const [hover, setHover] = useState<number | null>(null);
-  const [seen, setSeen] = useState({ value, busy });
+  const [seen, setSeen] = useState({ value, busy, resetKey });
   const arrowing = useRef(false);
 
-  // Show the committed value again whenever it changes or a save ends (a failed save keeps it).
-  if (seen.value !== value || seen.busy !== busy) {
-    setSeen({ value, busy });
-    if (!busy) {
+  // Show the committed value again whenever it changes, a save ends or the parent asks.
+  if (seen.value !== value || seen.busy !== busy || seen.resetKey !== resetKey) {
+    const reset = seen.resetKey !== resetKey;
+    setSeen({ value, busy, resetKey });
+    if (!busy || reset) {
       setShown(value ?? 0);
       setHover(null);
     }
@@ -151,7 +168,7 @@ export function StarRatingInput({
               strokeWidth={1.75}
               className={cn(
                 'rounded-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-[3px] peer-focus-visible:outline-accent-ink motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-friendly',
-                n <= display ? 'fill-fg text-fg' : 'text-muted',
+                n <= display ? 'fill-accent text-accent-ink' : 'text-muted',
               )}
             />
           </label>

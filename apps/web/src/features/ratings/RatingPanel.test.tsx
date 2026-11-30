@@ -1,8 +1,8 @@
-import type { QueryClient } from '@tanstack/react-query';
-import { screen, waitFor } from '@testing-library/react';
+import { defaultScheduler, notifyManager, type QueryClient } from '@tanstack/react-query';
+import { act, screen, waitFor } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StarRating } from '../../components/ui';
 import { createQueryClient } from '../../lib/query-client';
 import { expectNoAxeViolations } from '../../test/axe';
@@ -145,6 +145,36 @@ describe('RatingPanel', () => {
     await user.click(screen.getByLabelText('2 stars'));
     expect(await screen.findByText("We couldn't save your rating. Try again.")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('4 stars')).toBeChecked());
+  });
+
+  it('a failure that lands before the pending state renders still restores the old value', async () => {
+    // On a slow machine the request can fail before React renders `busy: true`. Holding back
+    // TanStack's notifications does that on purpose: the mutate callbacks (the toast) still run
+    // at once, but the panel only ever sees the settled state.
+    loginAsMaya();
+    const { user, queryClient } = renderPanel(rated.id);
+    await screen.findByRole('group', { name: 'Your rating' });
+    expect(screen.getByLabelText('4 stars')).toBeChecked();
+    engagementStore.failNext(500);
+    const held: Array<() => void> = [];
+    notifyManager.setScheduler((callback) => {
+      held.push(callback);
+    });
+    try {
+      await user.click(screen.getByLabelText('2 stars'));
+      await vi.waitUntil(() =>
+        queryClient
+          .getMutationCache()
+          .getAll()
+          .some((m) => m.state.status === 'error'),
+      );
+      expect(screen.getByRole('group')).not.toHaveAttribute('aria-busy');
+    } finally {
+      notifyManager.setScheduler(defaultScheduler);
+      act(() => held.splice(0).forEach((callback) => callback()));
+    }
+    expect(await screen.findByText("We couldn't save your rating. Try again.")).toBeInTheDocument();
+    expect(screen.getByLabelText('4 stars')).toBeChecked();
   });
 
   it('a 401 shows the error toast, then the logged-out state', async () => {
