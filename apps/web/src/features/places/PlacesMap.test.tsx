@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import L from 'leaflet';
 import { describe, expect, it, vi } from 'vitest';
 import type { PlaceDTO } from '@itsadate/shared';
 import PlacesMap from './PlacesMap';
@@ -94,5 +95,52 @@ describe('PlacesMap stability and controls', () => {
       container.querySelector('.leaflet-top.leaflet-right .leaflet-control-zoom'),
     ).not.toBeNull();
     expect(container.querySelector('.leaflet-top.leaflet-left .leaflet-control-zoom')).toBeNull();
+  });
+});
+
+describe('PlacesMap attribution', () => {
+  it('shows only the OpenStreetMap credit, with no Leaflet prefix, in the bottom right', () => {
+    const { container } = render(
+      <PlacesMap places={places} origin={origin} active={null} onActive={() => {}} />,
+    );
+    expect(screen.queryByRole('link', { name: /leaflet/i })).toBeNull();
+    const control = container.querySelector(
+      '.leaflet-bottom.leaflet-right .leaflet-control-attribution',
+    );
+    expect(control).not.toBeNull();
+    expect(control!.textContent).not.toMatch(/leaflet/i);
+    expect(control!.textContent).toContain('OpenStreetMap contributors');
+    expect(screen.getByRole('link', { name: 'OpenStreetMap' })).toHaveAttribute(
+      'href',
+      'https://www.openstreetmap.org/copyright',
+    );
+  });
+});
+
+describe('PlacesMap refitting', () => {
+  it('refits when the places change, but not for an equal new array', () => {
+    const fit = vi.spyOn(L.Map.prototype, 'fitBounds');
+    const { rerender } = render(
+      <PlacesMap places={places} origin={origin} active={null} onActive={() => {}} />,
+    );
+    fit.mockClear();
+
+    rerender(
+      <PlacesMap
+        places={places.map((p) => ({ ...p }))}
+        origin={origin}
+        active={1}
+        onActive={() => {}}
+      />,
+    );
+    expect(fit).not.toHaveBeenCalled();
+
+    const far = [...places, { name: 'Far', lat: 51.6, lng: -0.3, distanceM: 9000 }];
+    rerender(<PlacesMap places={far} origin={origin} active={null} onActive={() => {}} />);
+    expect(fit).toHaveBeenCalledTimes(1);
+    const [bounds, options] = fit.mock.calls[0]!;
+    expect((bounds as L.LatLngBounds).contains([51.6, -0.3])).toBe(true);
+    expect(options).toMatchObject({ padding: [32, 32] });
+    fit.mockRestore();
   });
 });

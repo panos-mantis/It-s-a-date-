@@ -8,8 +8,25 @@
   line-height: 44px;
   font-size: 20px;
 }
+
+/* The attribution control itself is the 44px target, sitting flush in the bottom-right corner
+   (no negative margins or padding that Leaflet's control box or the map would clip). */
+.leaflet-container .leaflet-control-attribution {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  background: var(--color-overlay);
+  color: var(--color-fg);
+  font-family: inherit;
+  font-size: 12px;
+}
 .leaflet-control-attribution a {
-  display: inline-block;
-  padding: 12px 2px;
-  margin: -12px 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 2px;
+  color: var(--color-accent-ink);
 }

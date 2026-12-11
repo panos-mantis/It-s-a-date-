@@ -1,6 +1,13 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import L from 'leaflet';
-import { MapContainer, Marker, TileLayer, ZoomControl } from 'react-leaflet';
+import {
+  AttributionControl,
+  MapContainer,
+  Marker,
+  TileLayer,
+  useMap,
+  ZoomControl,
+} from 'react-leaflet';
 import type { PlaceDTO } from '@itsadate/shared';
 import 'leaflet/dist/leaflet.css';
 import './PlacesMap.css';
@@ -49,6 +56,19 @@ function pinIcon(n: number, active: boolean, faded: boolean) {
   return icon;
 }
 
+/** MapContainer reads `bounds` only on creation, so refit when the bounds change by value. */
+function FitToBounds({ bounds, animate }: { bounds: L.LatLngBounds; animate: boolean }) {
+  const map = useMap();
+  const key = bounds.toBBoxString();
+  const fitted = useRef(key);
+  useEffect(() => {
+    if (fitted.current === key) return;
+    fitted.current = key;
+    map.fitBounds(bounds, { padding: [32, 32], animate });
+  }, [map, bounds, key, animate]);
+  return null;
+}
+
 export default function PlacesMap({
   places,
   origin,
@@ -78,12 +98,15 @@ export default function PlacesMap({
         boundsOptions={{ padding: [32, 32] }}
         scrollWheelZoom={false}
         zoomControl={false}
+        attributionControl={false}
         zoomAnimation={!reduceMotion}
         fadeAnimation={!reduceMotion}
         markerZoomAnimation={!reduceMotion}
         className="absolute inset-0 size-full bg-surface-sunk"
       >
         <ZoomControl position="topright" />
+        <AttributionControl position="bottomright" prefix={false} />
+        <FitToBounds bounds={bounds} animate={!reduceMotion} />
         <TileLayer url={TILE_URL} attribution={ATTRIBUTION} maxZoom={19} />
         <Marker
           position={[origin.lat, origin.lng]}
