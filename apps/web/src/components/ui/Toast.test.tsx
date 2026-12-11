@@ -52,6 +52,25 @@ describe('Toast', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Something broke.');
   });
 
+  it('every toast is one fixed width, capped to the viewport, with the message taking the rest', async () => {
+    const { user } = setup(["Saved. You'll find it on your profile.", 'Removed.'], 'info', {
+      label: 'Undo',
+      onAction: () => {},
+    });
+    await user.click(screen.getByRole('button', { name: 'Fire' }));
+    const status = screen.getByRole('status');
+    expect(status).toHaveClass('w-full');
+    expect(screen.getByRole('alert')).toHaveClass('w-full');
+    const cards = [...status.children];
+    expect(cards).toHaveLength(2);
+    for (const card of cards) {
+      expect(card).toHaveClass('w-[22rem]', 'max-w-full');
+      expect(card.firstElementChild).toHaveClass('flex-1', 'min-w-0');
+    }
+    for (const button of screen.getAllByRole('button', { name: /Undo|Dismiss/ }))
+      expect(button).toHaveClass('shrink-0');
+  });
+
   it('plain toast gone at 4 s', async () => {
     const { user } = setup(['Saved.']);
     await user.click(screen.getByRole('button', { name: 'Fire' }));

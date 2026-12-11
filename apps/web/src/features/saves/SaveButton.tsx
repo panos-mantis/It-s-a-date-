@@ -1,11 +1,13 @@
 import type { IdeaDTO } from '@itsadate/shared';
 import { Heart } from 'lucide-react';
-import { useId } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, type MouseEvent } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useToast } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useMe } from '../auth/api';
-import { useToggleSave } from './api';
+import { findIdea } from '../ideas/cache';
+import { saveMutationKey, useToggleSave } from './api';
 
 type Props = {
   idea: Pick<IdeaDTO, 'id' | 'title' | 'saved' | 'saveCount'>;
@@ -32,6 +34,7 @@ export function SaveButton({ idea, variant, onToggle }: Props) {
   const toggle = useToggleSave(idea.id);
   const { pathname, search, hash } = useLocation();
   const descId = useId();
+  const queryClient = useQueryClient();
   const className = cn(base, shapes[variant]);
 
   const heart = (filled: boolean) => {
@@ -70,13 +73,19 @@ export function SaveButton({ idea, variant, onToggle }: Props) {
 
   const description = variant === 'pill' ? peopleSaved(idea.saveCount) : null;
 
-  function click() {
-    if (toggle.isPending) return;
-    const next = !idea.saved;
+  function click(event: MouseEvent<HTMLButtonElement>) {
+    // A double click is one click: its second click is ignored, however fast the first saved.
+    if (event.detail > 1) return;
     if (onToggle) {
-      onToggle(next);
+      // The parent owns the request and its toasts (SavedTab hides the card on the first click).
+      onToggle(!idea.saved);
       return;
     }
+    // Neither guard may depend on a render: a save can settle before React re-renders, and the
+    // parent's `idea` prop can lag the cache. The mutation cache and the query cache are both
+    // updated synchronously, before any re-render.
+    if (queryClient.isMutating({ mutationKey: saveMutationKey(idea.id) }) > 0) return;
+    const next = !(findIdea(queryClient, idea.id)?.saved ?? idea.saved);
     toggle.mutate(
       { save: next },
       {
