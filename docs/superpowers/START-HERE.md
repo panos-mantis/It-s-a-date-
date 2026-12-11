@@ -48,7 +48,7 @@ Last updated: 2026-12-11 (Phases 2–6a merged; 6a CI fix in PR #9; 6b in progre
 
 ## Where things stand
 
-**Phase 6a (ratings and saves) is done (2026-11-29). Its PR into `modernize` is open.**
+**Phase 6a (ratings and saves) is merged into `modernize` (PR #8, 2026-11-29).**
 - **API:** `PUT` and `DELETE /ideas/:id/rating`, `PUT` and `DELETE /ideas/:id/save`, and `GET /me/saved`.
   - Only approved ideas can be rated or saved.
   - The routes are idempotent, and stats are recomputed on each write.
