@@ -1,13 +1,16 @@
 # START HERE — resuming the It's a Date modernization
 
-Last updated: 2026-12-11 (Phases 2–6a merged; 6a CI fix in PR #9; 6b in progress on `phase-6b-places`). Read this first in a new session, then the files it points to.
+Last updated: 2026-12-11 (Phases 2–6a and the 6a CI fix merged; 6b at Task 7 on `phase-6b-places`). Read this first in a new session, then the files it points to.
 
 ## How to resume
 
 1. Open the folder `C:\Users\manti\Desktop\its-a-date` in VS Code and start a **new** Claude Code conversation. Work in this main checkout, not a git worktree: the 6b real-API check needs `apps/api/.env`, which only this folder has.
 2. Phases 2–6a are merged into `modernize` (PRs #4–#8). PR #8 (6a, ratings and saves) merged at `cb8a96b` on 2026-11-29, with its CI red.
-3. **The 6a CI fix is PR #9**, from `fix-6a-ci-races`. It fixes the double-click save race and the failed-rating star reset, and adds fixed-width toasts and coral stars. On 2026-12-11 the save guard was rebuilt so it never depends on a render: a double click's second click is ignored by `event.detail`, an in-flight save is seen through `queryClient.isMutating`, and the next state is read from the query cache. The owner merges it once CI is green.
-4. **Phase 6b (nearby places)** is rebased onto `modernize`. Its plan, `docs/superpowers/plans/2026-11-29-phase-6b-places.md`, starts with a Status section that says where to pick up: the final whole-branch review, the Overpass fallback, the attribution hit-area fix, then Task 7.
+3. **The 6a CI fix merged** (PR #9, `d9b5e89`, 2026-12-11). It fixed the double-click save race and the failed-rating star reset, and added fixed-width toasts and coral stars. The save guard never depends on a render:
+   - a double click's second click is ignored through `event.detail`
+   - a save in flight is seen through `queryClient.isMutating`
+   - the next state is read from the query cache
+4. **Phase 6b (nearby places): only Task 7 is left.** The branch `phase-6b-places` is rebased onto `modernize` at `d9b5e89`. Tasks 1–6, the final whole-branch review and its fix wave are done. The fix wave added the Overpass fallback list and the 44px attribution. The plan, `docs/superpowers/plans/2026-11-29-phase-6b-places.md`, starts with a Status section that says how to do Task 7: the real-API check, screenshots, the critique and the PR. No owner input is needed.
 5. Each phase ends with its own PR into `modernize`. Never merge a PR yourself: the owner merges.
 
 **Hand-off notes from Phase 6a, for Phase 7**
