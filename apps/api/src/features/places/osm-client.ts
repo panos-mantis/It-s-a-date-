@@ -1,8 +1,10 @@
 import type { Logger } from 'pino';
 import type { Env } from '../../config/env.js';
 import { AppError, upstreamError } from '../../lib/errors.js';
+import { assertOverpassBody } from './overpass.js';
 
-const TIMEOUT_MS = 10_000;
+const NOMINATIM_TIMEOUT_MS = 10_000;
+const OVERPASS_TIMEOUT_MS = 8_000;
 const NOMINATIM_GAP_MS = 1_000;
 
 export interface OsmClient {
@@ -53,24 +55,34 @@ export function createOsmClient({
   gate?: NominatimGate;
   logger?: Logger;
 }): OsmClient {
-  /** Any network error, timeout, non-2xx status or unparseable body becomes a 502. */
-  async function send(url: string, init: RequestInit): Promise<unknown> {
+  /**
+   * Any network error, timeout, non-2xx status, unparseable or invalid body becomes a 502. The
+   * warn line names the host only: the path, query and body can hold coordinates.
+   */
+  async function send(
+    url: string,
+    init: RequestInit,
+    timeoutMs: number,
+    check?: (json: unknown) => void,
+  ): Promise<unknown> {
+    const host = new URL(url).hostname;
     try {
       const res = await doFetch(url, {
         ...init,
         headers: { 'User-Agent': env.OSM_USER_AGENT, ...init.headers },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) {
-        // Only the status is logged: no URL, body or query (they can hold coordinates).
-        logger?.warn({ status: res.status }, 'Map service answered with an error status');
+        logger?.warn({ host, status: res.status }, 'Map service answered with an error status');
         throw upstreamError();
       }
-      return await res.json();
+      const json: unknown = await res.json();
+      check?.(json);
+      return json;
     } catch (e) {
       if (e instanceof AppError) throw e;
       logger?.warn(
-        { error: e instanceof Error ? e.name : 'unknown' },
+        { host, error: e instanceof Error ? e.name : 'unknown' },
         'Map service request failed',
       );
       throw upstreamError();
@@ -78,17 +90,30 @@ export function createOsmClient({
   }
 
   return {
-    overpass(query) {
-      return send(env.OVERPASS_URL, {
+    /** Tries each Overpass server in order; the first valid answer wins. */
+    async overpass(query) {
+      const init = {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ data: query }).toString(),
-      });
+      };
+      for (const url of env.OVERPASS_URL) {
+        try {
+          return await send(url, init, OVERPASS_TIMEOUT_MS, assertOverpassBody);
+        } catch {
+          // Already logged by send(); try the next server.
+        }
+      }
+      throw upstreamError();
     },
     async nominatimSearch(q) {
       await gate();
       const url = `${env.NOMINATIM_URL}/search?format=jsonv2&limit=1&q=${encodeURIComponent(q)}`;
-      return send(url, { method: 'GET', headers: { 'Accept-Language': 'en' } });
+      return send(
+        url,
+        { method: 'GET', headers: { 'Accept-Language': 'en' } },
+        NOMINATIM_TIMEOUT_MS,
+      );
     },
   };
 }

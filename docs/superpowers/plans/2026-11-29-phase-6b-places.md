@@ -111,17 +111,17 @@
   - Coordinates are rounded to 2 decimals (about 1 km) before any use: the upstream query, the cache key and the distance origin.
   - The exact coordinates never reach a log. The request log drops the query string for `/api/v1/places` paths.
 - **Upstream:**
-  - Overpass: POST `data=<query>` to `env.OVERPASS_URL`.
+  - Overpass: POST `data=<query>` to each server in `env.OVERPASS_URL`, an ordered list tried first to last. Every server gets the same rounded-coordinate body and the same User-Agent. The query's server-side limit is `[timeout:7]`.
   - Nominatim: GET `${env.NOMINATIM_URL}/search?format=jsonv2&limit=1&q=`, with `Accept-Language: en`.
-  - Every call sends `User-Agent: env.OSM_USER_AGENT` and times out at 10 s (`AbortSignal.timeout(10_000)`).
+  - Every call sends `User-Agent: env.OSM_USER_AGENT`. Each Overpass server times out at 8 s (`AbortSignal.timeout(8_000)`) and Nominatim at 10 s.
   - Nominatim calls are spaced at least 1 s apart across the whole process (OSM policy).
-- **Failure:** a timeout, a network error, a non-2xx status (including Overpass 429) or unparseable JSON from upstream becomes 502 `UPSTREAM` "We couldn't reach the map service". Failures are never cached.
+- **Failure:** a timeout, a network error, a non-2xx status (including Overpass 429) or unparseable JSON from upstream becomes 502 `UPSTREAM` "We couldn't reach the map service". So does an Overpass body with no `elements` array, or one whose `remark` says `runtime error` (Overpass answers 200 when a query times out). For Overpass, such a failure only moves on to the next server in the list; the 502 comes when every server has failed. Each failed server logs one warning with its hostname only. Failures are never cached.
 - **Cache:** an in-memory LRU per app instance holds 500 entries for 1 h.
   - Places are keyed `${placeType}|${lat2}|${lng2}|${radius}`, so ideas with the same place type share entries.
   - Geocode is keyed by the lowercased query, and caches misses too.
 - **Rate limit:** `placesRateLimit(env)` covers both routes, per IP: `PLACES_RATE_LIMIT_MAX` requests (default 30) per 60 s. Over the limit it answers 429 `RATE_LIMITED` "Too many searches. Try again in a minute.".
 - **New env vars** (validated in `config/env.ts`, documented in `apps/api/.env.example`):
-  - `OVERPASS_URL`, default `https://overpass-api.de/api/interpreter`
+  - `OVERPASS_URL`, a comma-separated ordered list of http(s) URLs, default `https://overpass-api.de/api/interpreter,https://maps.mail.ru/osm/tools/overpass/api/interpreter`
   - `NOMINATIM_URL`, default `https://nominatim.openstreetmap.org`
   - `OSM_USER_AGENT`, default `ItsADate/1.0`. The example file asks for a contact URL to be added, as the OSM policy wants.
   - `PLACES_RATE_LIMIT_MAX`, default 30.
@@ -206,7 +206,7 @@ Lower-case the plural inside sentences ("No viewpoints within 3 km"), except "Su
 ## Review Focus
 
 1. **Location denied, unsupported or slow.** No path leaves a spinner forever. A denial, a missing `navigator.geolocation` or a position error opens the fallback form. Fifteen seconds of waiting offers "Search by city or postcode" (Tasks 4 and 5).
-2. **The map service is down or slow.** The API answers 502 within about 10 s and caches nothing. "Try again" repeats the same search (same coordinates and radius) without asking for location again (Tasks 2 and 5).
+2. **The map service is down or slow.** The API answers 502 within about 16 s (two Overpass servers at 8 s each) and caches nothing. "Try again" repeats the same search (same coordinates and radius) without asking for location again (Tasks 2 and 5).
 3. **Exact coordinates leak.** The upstream request body, the cache key and the request log all carry only the 2-decimal values (Task 2).
 4. **Messy OSM data.**
    - Unnamed elements are dropped. Ways and relations use their `center`; elements with no coordinates are dropped.

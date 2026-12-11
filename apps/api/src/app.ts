@@ -3,7 +3,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { Router, type Express } from 'express';
 import helmet from 'helmet';
-import { pinoHttp, stdSerializers } from 'pino-http';
+import { pinoHttp } from 'pino-http';
 import type { Logger } from 'pino';
 import type { ApiErrorBody } from '@itsadate/shared';
 import type { Env } from './config/env.js';
@@ -62,8 +62,8 @@ export function createApp(deps: AppDeps): Express {
     pinoHttp({
       logger,
       serializers: {
-        req: (req: Parameters<typeof stdSerializers.req>[0]) =>
-          stripPlacesQuery(stdSerializers.req(req)),
+        // pino-http already runs the standard serializer first; this sees the serialized request.
+        req: stripPlacesQuery,
       },
       genReqId: (req, res) => {
         const incoming = req.headers['x-request-id'];

@@ -18,7 +18,10 @@ describe('loadEnv', () => {
 
   it('defaults the OSM settings', () => {
     expect(loadEnv(base)).toMatchObject({
-      OVERPASS_URL: 'https://overpass-api.de/api/interpreter',
+      OVERPASS_URL: [
+        'https://overpass-api.de/api/interpreter',
+        'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+      ],
       NOMINATIM_URL: 'https://nominatim.openstreetmap.org',
       OSM_USER_AGENT: 'ItsADate/1.0',
       PLACES_RATE_LIMIT_MAX: 30,
@@ -28,6 +31,18 @@ describe('loadEnv', () => {
   it('rejects a non-URL OVERPASS_URL', () => {
     expect(() => loadEnv({ ...base, OVERPASS_URL: 'not a url' })).toThrow(/OVERPASS_URL/);
     expect(() => loadEnv({ ...base, NOMINATIM_URL: 'nope' })).toThrow(/NOMINATIM_URL/);
+  });
+
+  it('parses OVERPASS_URL as an ordered, trimmed list and rejects any non-http(s) entry', () => {
+    expect(
+      loadEnv({ ...base, OVERPASS_URL: ' https://a.test/x , ,https://b.test/y ' }).OVERPASS_URL,
+    ).toEqual(['https://a.test/x', 'https://b.test/y']);
+    expect(() => loadEnv({ ...base, OVERPASS_URL: 'https://a.test/x,ftp://b.test/x' })).toThrow(
+      /OVERPASS_URL/,
+    );
+    expect(() => loadEnv({ ...base, OVERPASS_URL: 'https://a.test/x,nope' })).toThrow(
+      /OVERPASS_URL/,
+    );
   });
 
   it('splits comma lists', () => {

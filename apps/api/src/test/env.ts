@@ -11,7 +11,10 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
     LOG_LEVEL: 'info',
     DNS_SERVERS: undefined,
     AUTH_RATE_LIMIT_MAX: 20,
-    OVERPASS_URL: 'https://overpass.test/api/interpreter',
+    OVERPASS_URL: [
+      'https://overpass-a.test/api/interpreter',
+      'https://overpass-b.test/api/interpreter',
+    ],
     NOMINATIM_URL: 'https://nominatim.test',
     OSM_USER_AGENT: 'ItsADateTest/1.0',
     PLACES_RATE_LIMIT_MAX: 30,

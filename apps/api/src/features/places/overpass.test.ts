@@ -7,7 +7,7 @@ const origin = { lat: 37.75, lng: -122.42 };
 describe('buildOverpassQuery', () => {
   it('spa unions three selectors around the point', () => {
     expect(buildOverpassQuery('spa', origin, 3000)).toBe(
-      '[out:json][timeout:8];(' +
+      '[out:json][timeout:7];(' +
         'nwr["leisure"="sauna"](around:3000,37.75,-122.42);' +
         'nwr["amenity"="public_bath"](around:3000,37.75,-122.42);' +
         'nwr["shop"="beauty"]["beauty"="spa"](around:3000,37.75,-122.42);' +
@@ -113,5 +113,14 @@ describe('parseOverpass', () => {
   it('throws UpstreamFormatError on { }', () => {
     expect(() => parseOverpass({}, origin)).toThrow(UpstreamFormatError);
     expect(() => parseOverpass(null, origin)).toThrow(UpstreamFormatError);
+  });
+
+  it('throws UpstreamFormatError on a 200 body with a runtime-error remark', () => {
+    const remark = 'runtime error: Query timed out in "query" at line 1 after 8 seconds.';
+    expect(() => parseOverpass({ elements: [], remark }, origin)).toThrow(UpstreamFormatError);
+    expect(() =>
+      parseOverpass({ elements: [{ lat: 1, lon: 1, tags: { name: 'X' } }], remark }, origin),
+    ).toThrow(UpstreamFormatError);
+    expect(parseOverpass({ elements: [], remark: 'something harmless' }, origin)).toEqual([]);
   });
 });

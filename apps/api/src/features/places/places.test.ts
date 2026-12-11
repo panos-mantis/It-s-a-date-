@@ -112,10 +112,11 @@ describe('GET /places', () => {
       () => new Response(JSON.stringify({ nope: true }), { status: 200 }),
     ];
     for (const failure of failures) {
+      // Every server fails on the first request (2 calls), then recovers.
       let n = 0;
       const f = makeFetch(() => {
         n += 1;
-        return n === 1 ? failure() : new Response(JSON.stringify(OVERPASS_JSON), { status: 200 });
+        return n <= 2 ? failure() : new Response(JSON.stringify(OVERPASS_JSON), { status: 200 });
       });
       const { app } = setup({ fetch: f });
       const bad = await request(app).get(query(idea._id));
@@ -123,10 +124,116 @@ describe('GET /places', () => {
       expect(bad.body).toEqual({
         error: { code: 'UPSTREAM', message: "We couldn't reach the map service" },
       });
+      expect(f.calls).toHaveLength(2);
       const ok = await request(app).get(query(idea._id));
       expect(ok.status).toBe(200);
-      expect(f.calls).toHaveLength(2);
+      expect(f.calls).toHaveLength(3);
     }
+  });
+
+  const RUNTIME_ERROR = {
+    elements: [],
+    remark: 'runtime error: Query timed out in "query" at line 1 after 8 seconds.',
+  };
+
+  it('502 on a 200 runtime-error remark from every server, and it is not cached', async () => {
+    const { idea } = await ideaOf();
+    let failing = true;
+    const f = makeFetch(() =>
+      failing
+        ? new Response(JSON.stringify(RUNTIME_ERROR), { status: 200 })
+        : new Response(JSON.stringify(OVERPASS_JSON), { status: 200 }),
+    );
+    const { app } = setup({ fetch: f });
+    const bad = await request(app).get(query(idea._id));
+    expect(bad.status).toBe(502);
+    expect(bad.body).toEqual({
+      error: { code: 'UPSTREAM', message: "We couldn't reach the map service" },
+    });
+    expect(f.calls).toHaveLength(2);
+    failing = false;
+    const ok = await request(app).get(query(idea._id));
+    expect(ok.status).toBe(200);
+    expect(f.calls).toHaveLength(3);
+  });
+
+  describe('Overpass fallback list', () => {
+    const A = 'https://overpass-a.test/api/interpreter';
+    const B = 'https://overpass-b.test/api/interpreter';
+
+    const failures: [string, () => Response][] = [
+      [
+        'timeout',
+        () => {
+          throw new DOMException('timed out', 'TimeoutError');
+        },
+      ],
+      ['200 with a runtime-error remark', () => new Response(JSON.stringify(RUNTIME_ERROR))],
+      ['429', () => new Response('slow down', { status: 429 })],
+    ];
+
+    for (const [label, failure] of failures) {
+      it(`falls back to the next server after: ${label}, and caches its places`, async () => {
+        const { idea } = await ideaOf();
+        const f = makeFetch((call) =>
+          call.url === A ? failure() : new Response(JSON.stringify(OVERPASS_JSON)),
+        );
+        const { app } = setup({
+          fetch: f,
+          env: { OSM_USER_AGENT: 'TestAgent/9 (+https://x.test)' },
+        });
+        const res = await request(app).get(query(idea._id));
+        expect(res.status).toBe(200);
+        expect((res.body as PlaceDTO[]).map((p) => p.name)).toEqual(['Near Park', 'Far Park']);
+        expect(f.calls.map((c) => c.url)).toEqual([A, B]);
+        expect(f.calls[1]!.init?.body).toBe(f.calls[0]!.init?.body);
+        expect(f.calls[1]!.init?.method).toBe('POST');
+        expect(new Headers(f.calls[1]!.init?.headers).get('user-agent')).toBe(
+          'TestAgent/9 (+https://x.test)',
+        );
+        expect(f.calls[1]!.init?.signal).toBeDefined();
+        await request(app).get(query(idea._id));
+        expect(f.calls).toHaveLength(2);
+      });
+    }
+
+    it('never calls the second server when the first answers', async () => {
+      const { idea } = await ideaOf();
+      const { app, calls } = setup();
+      expect((await request(app).get(query(idea._id))).status).toBe(200);
+      expect(calls.map((c) => c.url)).toEqual([A]);
+    });
+
+    it('502 and nothing cached when every server fails', async () => {
+      const { idea } = await ideaOf();
+      const f = makeFetch(() => new Response('boom', { status: 500 }));
+      const { app } = setup({ fetch: f });
+      expect((await request(app).get(query(idea._id))).status).toBe(502);
+      expect((await request(app).get(query(idea._id))).status).toBe(502);
+      expect(f.calls.map((c) => c.url)).toEqual([A, B, A, B]);
+    });
+
+    it('warns once per failed server with its hostname only', async () => {
+      const { idea } = await ideaOf();
+      const lines: string[] = [];
+      const stream = new Writable({
+        write(chunk: Buffer, _enc, cb) {
+          lines.push(chunk.toString());
+          cb();
+        },
+      });
+      const logger = pino({ level: 'warn' }, stream);
+      const f = makeFetch(() => new Response('boom', { status: 503 }));
+      const app = createApp({ env: testEnv(), fetch: f.fn, logger });
+      expect((await request(app).get(query(idea._id))).status).toBe(502);
+      const warns = lines.join('').trim().split('\n');
+      expect(warns).toHaveLength(2);
+      expect(warns[0]).toContain('overpass-a.test');
+      expect(warns[1]).toContain('overpass-b.test');
+      expect(warns.join('')).toContain('503');
+      expect(warns.join('')).not.toContain('/api/interpreter');
+      expect(warns.join('')).not.toContain('37.99');
+    });
   });
 
   it('400 for a placeType none idea', async () => {
@@ -200,5 +307,11 @@ describe('GET /places', () => {
     expect(log).toContain('/api/v1/places');
     expect(log).not.toContain('37.98');
     expect(log).not.toContain('23.72');
+    // The query is stripped but the client address survives the custom serializer.
+    const entry = lines
+      .map((l) => JSON.parse(l) as { req?: { url?: string; remoteAddress?: string } })
+      .find((l) => l.req?.url?.startsWith('/api/v1/places'));
+    expect(entry?.req?.url).toBe('/api/v1/places');
+    expect(entry?.req?.remoteAddress).toBeTruthy();
   });
 });

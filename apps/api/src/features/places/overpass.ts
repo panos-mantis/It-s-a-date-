@@ -35,7 +35,7 @@ export function buildOverpassQuery(
   const clauses = PLACE_FILTERS[placeType]
     .map((selector) => `nwr${selector}(around:${radiusM},${at.lat},${at.lng});`)
     .join('');
-  return `[out:json][timeout:8];(${clauses});out center tags 200;`;
+  return `[out:json][timeout:7];(${clauses});out center tags 200;`;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -60,13 +60,24 @@ function normaliseWebsite(raw: string | undefined): string | undefined {
   }
 }
 
-export function parseOverpass(json: unknown, origin: LatLng): PlaceDTO[] {
+/**
+ * Overpass answers HTTP 200 with a "runtime error" remark when a query times out or runs out of
+ * memory, and the elements may then be empty or partial. That is a failure, not "no places".
+ */
+export function assertOverpassBody(json: unknown): asserts json is { elements: unknown[] } {
   if (!isRecord(json) || !Array.isArray(json.elements)) throw new UpstreamFormatError();
+  if (typeof json.remark === 'string' && /runtime error/i.test(json.remark)) {
+    throw new UpstreamFormatError('Overpass reported a runtime error');
+  }
+}
+
+export function parseOverpass(json: unknown, origin: LatLng): PlaceDTO[] {
+  assertOverpassBody(json);
 
   const seen = new Set<string>();
   const places: PlaceDTO[] = [];
 
-  for (const el of json.elements as unknown[]) {
+  for (const el of json.elements) {
     if (!isRecord(el)) continue;
     const tags = isRecord(el.tags) ? el.tags : {};
     const name = text(tags.name);
