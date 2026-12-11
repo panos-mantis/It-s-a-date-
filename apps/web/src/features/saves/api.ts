@@ -68,6 +68,9 @@ function loadingMore(queryClient: QueryClient) {
   });
 }
 
+/** Every save or un-save of one idea runs under this key. */
+export const saveMutationKey = (id: string) => ['me', 'saves', id] as const;
+
 // One burst of taps on an idea shares one rollback point: the cache as it was before the first.
 const bursts = new Map<string, { rollback: () => void; settled: boolean }>();
 
@@ -78,7 +81,7 @@ const bursts = new Map<string, { rollback: () => void; settled: boolean }>();
  */
 export function useToggleSave(id: string) {
   const queryClient = useQueryClient();
-  const mutationKey = ['me', 'saves', id] as const;
+  const mutationKey = saveMutationKey(id);
   const othersPending = () => queryClient.isMutating({ mutationKey }) > 1;
   return useMutation<IdeaDTO, ApiError, { save: boolean }, undefined>({
     mutationKey,

@@ -26,6 +26,19 @@ function replaceIn(data: IdeaPages, id: string, update: (idea: IdeaDTO) => IdeaD
   };
 }
 
+/** The cache's copy of one idea: its detail entry, else the first list that holds it. */
+export function findIdea(qc: QueryClient, id: string): IdeaDTO | undefined {
+  const detail = qc.getQueryData<IdeaDTO>(ideaKeys.detail(id));
+  if (detail) return detail;
+  for (const prefix of IDEA_LIST_KEYS) {
+    for (const [, data] of qc.getQueriesData<IdeaPages>({ queryKey: prefix })) {
+      const found = data?.pages.flatMap((p) => p.items).find((i) => i.id === id);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Applies `update` to one idea wherever the cache holds it: its detail entry and every copy
  * in the idea lists, "my ideas" and "saved". Returns a rollback that puts back that idea as it

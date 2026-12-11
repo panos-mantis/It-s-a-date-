@@ -1,3 +1,4 @@
+import type { IdeaDTO } from '@itsadate/shared';
 import { defaultScheduler, notifyManager, type QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { http } from 'msw';
@@ -145,9 +146,77 @@ describe('SaveButton', () => {
     expect(screen.getAllByText("Saved. You'll find it on your profile.")).toHaveLength(1);
   });
 
+  it('a click reads the saved state from the cache, not a stale idea prop', async () => {
+    // The CI race, made certain: the button re-renders after the save settles, but its parent
+    // still passes the idea from before the save.
+    loginAsMaya();
+    let puts = 0;
+    let deletes = 0;
+    server.use(
+      http.put('*/api/v1/ideas/:id/save', () => {
+        puts += 1;
+      }),
+      http.delete('*/api/v1/ideas/:id/save', () => {
+        deletes += 1;
+      }),
+    );
+    function StaleParent() {
+      const { data } = useIdea(golden.id);
+      const [first, setFirst] = useState<IdeaDTO>();
+      const [, setTick] = useState(0);
+      if (data && !first) setFirst(data);
+      return first ? (
+        <>
+          <SaveButton idea={first} variant="round" />
+          <button type="button" onClick={() => setTick((t) => t + 1)}>
+            Re-render
+          </button>
+        </>
+      ) : null;
+    }
+    const { queryClient } = renderWithProviders(
+      <MemoryRouter>
+        <StaleParent />
+      </MemoryRouter>,
+    );
+    const button = await screen.findByRole('button', { name: `Save ${golden.title}` });
+    fireEvent.click(button);
+    await screen.findByText("Saved. You'll find it on your profile.");
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    fireEvent.click(screen.getByRole('button', { name: 'Re-render' }));
+    expect(button).toHaveAttribute('aria-pressed', 'false'); // the stale prop
+    fireEvent.click(button);
+    await screen.findByText('Removed from your saved ideas.');
+    expect(puts).toBe(1);
+    expect(deletes).toBe(1);
+  });
+
+  it('the second click of a double click is ignored even after the first has settled', async () => {
+    loginAsMaya();
+    let calls = 0;
+    server.use(
+      http.put('*/api/v1/ideas/:id/save', () => {
+        calls += 1;
+      }),
+      http.delete('*/api/v1/ideas/:id/save', () => {
+        calls += 1;
+      }),
+    );
+    const { queryClient } = renderButton();
+    const button = await screen.findByRole('button', { name: `Save ${golden.title}` });
+    fireEvent.click(button, { detail: 1 });
+    await screen.findByText("Saved. You'll find it on your profile.");
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    fireEvent.click(button, { detail: 2 });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(calls).toBe(1);
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('a click after a save settles but before the re-render does not save again', async () => {
-    // CI race: the request settles (clearing the guard) before React re-renders the button,
-    // so the click handler still sees `saved: false`. Hold TanStack's notifications to force it.
+    // CI race: the request settles before React re-renders the button, so the rendered heart
+    // still says `saved: false`. Hold TanStack's notifications to force it. The click acts on
+    // the real state (saved), so it un-saves; it never sends a second save.
     loginAsMaya();
     let puts = 0;
     let deletes = 0;
@@ -174,9 +243,8 @@ describe('SaveButton', () => {
       act(() => {
         fireEvent.click(button);
       });
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await waitFor(() => expect(deletes).toBe(1));
       expect(puts).toBe(1);
-      expect(deletes).toBe(0); // the gap click is ignored, not taken as an unsave
     } finally {
       notifyManager.setScheduler(defaultScheduler);
       act(() => held.splice(0).forEach((callback) => callback()));

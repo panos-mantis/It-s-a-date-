@@ -1,11 +1,13 @@
 import type { IdeaDTO } from '@itsadate/shared';
 import { Heart } from 'lucide-react';
-import { useEffect, useId, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, type MouseEvent } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useToast } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { useMe } from '../auth/api';
-import { useToggleSave } from './api';
+import { findIdea } from '../ideas/cache';
+import { saveMutationKey, useToggleSave } from './api';
 
 type Props = {
   idea: Pick<IdeaDTO, 'id' | 'title' | 'saved' | 'saveCount'>;
@@ -32,14 +34,7 @@ export function SaveButton({ idea, variant, onToggle }: Props) {
   const toggle = useToggleSave(idea.id);
   const { pathname, search, hash } = useLocation();
   const descId = useId();
-  // The idea whose save is in flight, held until the button has re-rendered after it settles: a
-  // request can settle before React re-renders, and a click in that gap would still read the old
-  // `idea.saved`. Keyed by id: if the button is re-used for another idea, the mutation key
-  // changes, TanStack resets the observer, and the old onSettled never runs.
-  const inFlight = useRef<{ id: string; settled: boolean } | null>(null);
-  useEffect(() => {
-    if (inFlight.current?.settled) inFlight.current = null;
-  });
+  const queryClient = useQueryClient();
   const className = cn(base, shapes[variant]);
 
   const heart = (filled: boolean) => {
@@ -78,20 +73,19 @@ export function SaveButton({ idea, variant, onToggle }: Props) {
 
   const description = variant === 'pill' ? peopleSaved(idea.saveCount) : null;
 
-  function click() {
-    const next = !idea.saved;
+  function click(event: MouseEvent<HTMLButtonElement>) {
+    // A double click is one click: its second click is ignored, however fast the first saved.
+    if (event.detail > 1) return;
     if (onToggle) {
-      // The parent owns the request and its toasts, so the button can't tell when it settles;
-      // no guard here (SavedTab hides the card on the first click anyway).
-      onToggle(next);
+      // The parent owns the request and its toasts (SavedTab hides the card on the first click).
+      onToggle(!idea.saved);
       return;
     }
-    // `toggle.isPending` comes from the last render: two clicks before a re-render would both
-    // pass it with the same stale `idea.saved`. The ref is set synchronously.
-    const id = idea.id;
-    if (inFlight.current?.id === id) return;
-    const flight = { id, settled: false };
-    inFlight.current = flight;
+    // Neither guard may depend on a render: a save can settle before React re-renders, and the
+    // parent's `idea` prop can lag the cache. The mutation cache and the query cache are both
+    // updated synchronously, before any re-render.
+    if (queryClient.isMutating({ mutationKey: saveMutationKey(idea.id) }) > 0) return;
+    const next = !(findIdea(queryClient, idea.id)?.saved ?? idea.saved);
     toggle.mutate(
       { save: next },
       {
@@ -100,10 +94,6 @@ export function SaveButton({ idea, variant, onToggle }: Props) {
             ? toast.show("Saved. You'll find it on your profile.", { tone: 'success' })
             : toast.show('Removed from your saved ideas.', { tone: 'info' }),
         onError: () => toast.show("We couldn't save that. Try again.", { tone: 'error' }),
-        // Settling re-renders the button (isPending flips), and the effect above then clears it.
-        onSettled: () => {
-          flight.settled = true;
-        },
       },
     );
   }
