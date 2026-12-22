@@ -26,3 +26,27 @@ export function ideaMeta(idea: Pick<IdeaDTO, 'budget' | 'duration'>): string | n
   ].filter((p): p is string => p !== null);
   return parts.length ? parts.join(' · ') : null;
 }
+
+/** Plural place-type names for headings ("Viewpoints near you"). */
+export const PLACE_TYPE_PLURALS: Record<Exclude<PlaceType, 'none'>, string> = {
+  restaurant: 'Restaurants',
+  sushi: 'Sushi',
+  cafe: 'Cafes',
+  bar: 'Bars',
+  park: 'Parks',
+  viewpoint: 'Viewpoints',
+  museum: 'Museums',
+  cinema: 'Cinemas',
+  theatre: 'Theatres',
+  climbing_gym: 'Climbing gyms',
+  bowling: 'Bowling alleys',
+  escape_room: 'Escape rooms',
+  spa: 'Spas',
+  beach: 'Beaches',
+};
+
+/** "850 m" below 1 km, then one decimal: "1.2 km". 999.6 m rounds up to "1.0 km". */
+export function formatDistance(m: number): string {
+  if (m < 999.5) return `${Math.round(m)} m`;
+  return `${(m / 1000).toFixed(1)} km`;
+}

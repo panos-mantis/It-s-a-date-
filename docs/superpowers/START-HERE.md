@@ -1,14 +1,24 @@
 # START HERE — resuming the It's a Date modernization
 
-Last updated: 2026-11-29 (Phases 2–5 merged; 6a done, PR open). Read this first in a new session, then the files it points to.
+Last updated: 2026-12-22 (Phases 2–6a and the 6a CI fix merged; 6b done, its PR waiting for the owner). Read this first in a new session, then the files it points to.
 
 ## How to resume
 
-1. Open the folder `C:\Users\manti\Desktop\its-a-date` in VS Code and start a **new** Claude Code conversation.
-2. Phases 2–5 are merged into `modernize` (PRs #4–#7). Phase 5's Status section, at the top of `docs/superpowers/plans/2026-11-26-phase-5-pages.md`, lists the owner decisions that are still open.
-3. **Phase 6a (ratings and saves) is done.** Its PR into `modernize` is open, from branch `phase-6a-ratings-saves`. Its Status section, at the top of `docs/superpowers/plans/2026-11-29-phase-6a-ratings-saves.md`, lists the open owner decisions and the notes for Phase 7.
-4. **Next:** Phase 6b (nearby places). Its plan is written: `docs/superpowers/plans/2026-11-29-phase-6b-places.md`, branch `phase-6b-places` from `modernize`. 6a and 6b both edit `IdeaDetailPage.tsx`, `src/test/msw/handlers.ts` and these docs, so whichever PR merges second rebases.
-5. Each phase ends with its own PR into `modernize`.
+1. Open the folder `C:\Users\manti\Desktop\its-a-date` in VS Code and start a **new** Claude Code conversation. Work in this main checkout, not a git worktree: the 6b real-API check needs `apps/api/.env`, which only this folder has.
+2. Phases 2–6a are merged into `modernize` (PRs #4–#8). PR #8 (6a, ratings and saves) merged at `cb8a96b` on 2026-11-29, with its CI red.
+3. **The 6a CI fix merged** (PR #9, `d9b5e89`, 2026-12-11). It fixed the double-click save race and the failed-rating star reset, and added fixed-width toasts and coral stars. The save guard never depends on a render:
+   - a double click's second click is ignored through `event.detail`
+   - a save in flight is seen through `queryClient.isMutating`
+   - the next state is read from the query cache
+4. **Phase 6b (nearby places) is done; its PR into `modernize` waits for the owner.** The branch is `phase-6b-places`, based on `d9b5e89`. Task 7 ran on 2026-12-22. Every public Overpass server was down that day, so the live search correctly showed the error panel. The rest of the check passed against a local stand-in Overpass. The critique's polish is in (`a046cef`). Details are in the plan's Status section, `docs/superpowers/plans/2026-11-29-phase-6b-places.md`. **Next: Phase 7**, whose plan is written once 6b merges.
+5. Each phase ends with its own PR into `modernize`. Never merge a PR yourself: the owner merges.
+
+**Hand-off notes from Phase 6b, for Phase 7**
+- **New Render env vars:** `OVERPASS_URL` (the comma-separated list, tried in order), `NOMINATIM_URL`, `PLACES_RATE_LIMIT_MAX`, and `OSM_USER_AGENT` with a contact. The owner sets `OSM_USER_AGENT` with their own contact, in Render and in `apps/api/.env`; agents never handle it. Locally it still falls back to `ItsADate/1.0`.
+- **OSM usage policies:** follow the tile policy and the Nominatim policy: a User-Agent with a contact, at most 1 request per second to Nominatim, the visible attribution, and caching.
+- **`TRUST_PROXY`** matters for the places rate limit too: behind Render, without it every visitor shares one IP's limit.
+- **Overpass is fragile:** on 2026-12-22 every public server failed. If that keeps happening, consider a paid or self-hosted Overpass, and list it first in `OVERPASS_URL`.
+- A real Overpass answer hasn't been seen in the browser yet. Check it in the owner click-test or the Phase 7 rehearsal.
 
 **Hand-off notes from Phase 6a, for Phase 7**
 - The new Save index needs `syncIndexes()` on deploy, because `autoIndex` is off.
@@ -48,7 +58,7 @@ Last updated: 2026-11-29 (Phases 2–5 merged; 6a done, PR open). Read this firs
 
 ## Where things stand
 
-**Phase 6a (ratings and saves) is done (2026-11-29). Its PR into `modernize` is open.**
+**Phase 6a (ratings and saves) is merged into `modernize` (PR #8, 2026-11-29).**
 - **API:** `PUT` and `DELETE /ideas/:id/rating`, `PUT` and `DELETE /ideas/:id/save`, and `GET /me/saved`.
   - Only approved ideas can be rated or saved.
   - The routes are idempotent, and stats are recomputed on each write.

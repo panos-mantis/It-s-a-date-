@@ -19,6 +19,13 @@ const csv = z.string().transform((s) =>
     .filter(Boolean),
 );
 
+const httpUrl = z.url({ protocol: /^https?$/ });
+
+const DEFAULT_OVERPASS_URLS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+];
+
 const emptyToUndef = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
 
 export const envSchema = z
@@ -40,6 +47,17 @@ export const envSchema = z
       .default('info'),
     DNS_SERVERS: z.preprocess(emptyToUndef, csv.optional()),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(20),
+    // Ordered list, tried first to last.
+    OVERPASS_URL: z.preprocess(
+      emptyToUndef,
+      csv.pipe(z.array(httpUrl).min(1)).default(DEFAULT_OVERPASS_URLS),
+    ),
+    NOMINATIM_URL: z.preprocess(
+      emptyToUndef,
+      z.url().default('https://nominatim.openstreetmap.org'),
+    ),
+    OSM_USER_AGENT: z.preprocess(emptyToUndef, z.string().default('ItsADate/1.0')),
+    PLACES_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(30),
     CLOUDINARY_CLOUD_NAME: z.preprocess(emptyToUndef, z.string().optional()),
   })
   .superRefine((env, ctx) => {

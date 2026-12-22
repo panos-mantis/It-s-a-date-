@@ -49,6 +49,12 @@ export interface PlaceDTO {
   website?: string;
 }
 
+export interface GeocodeDTO {
+  lat: number;
+  lng: number;
+  label: string;
+}
+
 export type ApiErrorCode =
   | 'BAD_REQUEST'
   | 'UNAUTHORIZED'
@@ -57,6 +63,7 @@ export type ApiErrorCode =
   | 'CONFLICT'
   | 'VALIDATION'
   | 'RATE_LIMITED'
+  | 'UPSTREAM'
   | 'INTERNAL';
 
 export interface ApiErrorBody {
