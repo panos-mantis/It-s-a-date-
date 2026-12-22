@@ -2,13 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-## Status (2026-12-11): read this first if you're picking the phase up
+## Status (2026-12-22): read this first if you're picking the phase up
 
-**Phase 6b is in progress on `phase-6b-places`, rebased onto `modernize` at `d9b5e89`** (after PR #8, 6a, and PR #9, the 6a CI fix, merged). Tasks 1–6 are done and reviewed. The final whole-branch review is done, with its one fix wave and a clean re-review. **Only Task 7 is left.** `npm run ci` passes: shared 40, api 244, web 505.
+**Phase 6b is done on `phase-6b-places` and waiting for the owner to merge its PR into `modernize`** (based on `d9b5e89`). Tasks 1–7, the final whole-branch review, its fix wave and the Task 7 polish are done. `npm run ci` passes: shared 40, api 244, web 506. Prettier is clean.
 
 - **Ledger:** `.superpowers/sdd/2026-11-29-phase-6b-places/progress.md`. It's git-ignored and exists only on this machine. It holds the pre-flight scan, every ruling, every deferred minor finding with its final-review triage, and the briefs, reports and review packages.
 - **Execution method (the owner's choice):** agents for real code tasks (`itsadate-api`, `itsadate-web`), small fixes and docs inline, and reviews per PR rather than per tiny fix, because of the account's usage limit.
-- **Owner input needed:** none. Every owner decision is closed (below).
+- **Owner input needed:** merge the PR. Every owner decision is closed (below).
 
 ### Commits (after the rebase onto `d9b5e89`)
 - Plan: `f7f41cb`.
@@ -27,6 +27,12 @@
   - `ec84bee` (web):
     - **Attribution:** it now has a 44px hit area, and Leaflet's own "Leaflet" prefix is gone.
     - **Refit:** the map refits when the results change without a remount.
+- Task 7 polish: `a046cef` (web), from the design critique:
+  - **Pins over the "you" dot:** the dot has `zIndexOffset -1000`, so the nearest pin's number stays readable.
+  - **Fit padding:** `paddingTopLeft [16, 56]`, `paddingBottomRight [56, 64]`, clearing the legend, the zoom control, the scale and the attribution. `zoomSnap 0.25` keeps a phone map from losing a whole zoom level to it.
+  - **Radius ring and scale:** a dashed, muted ring at the selected radius, and Leaflet's metric scale bar bottom left. Both are in the approved design (frame 6). The scale is skipped on a zero-size map (jsdom).
+  - **Compact card padding:** 20px at every width, in line with the rating card (`PanelCard compact`).
+  - **"Plan it at home":** the design's house icon (the parked polish item).
 
 ### Owner click-test (2026-11-30) and the diagnosis
 - **What the owner saw:** on "Summer festival day" (`placeType: 'park'`), "Find places near me" showed the error panel, "We couldn't reach the map service".
@@ -34,10 +40,20 @@
 - **Fix:** the owner-approved fallback list. The default is `https://overpass-api.de/api/interpreter,https://maps.mail.ru/osm/tools/overpass/api/interpreter`. The owner was told that mail.ru is run by VK and receives the rounded coordinates and the place type.
 - **Still to do:** the rest of the owner's part B checklist is untested by the owner: list, map, radius, typed place, denied, at-home and phone. Task 7's real-API check covers it.
 
-### Pick up here: Task 7 (below)
-1. **Real-API check.** This PC has no desktop browser. Drive the cached headless shell over CDP, with geolocation emulation and permission overrides. `.superpowers/sdd/2026-11-29-phase-6a-ratings-saves/task-7-realapi-report.md` describes the approach, and the memory note "Headless screenshots" has the shell's path. Read the API's warn lines to see which Overpass server answered. If both public servers fail, record the timings: the panel's error state is then the correct result, and the check moves on to the stubbed states.
-2. **Screenshots** at 1280px and 360px. Only screenshots can confirm the map tiles, the bounds fit, the 44px zoom and attribution hit areas, and where the legend and attribution sit; jsdom can't lay Leaflet out.
-3. **Wrap-up:** run the design critique, do a polish pass (the "Plan it at home" house icon is parked for it), update the docs, and open the PR into `modernize`.
+### Task 7 results (2026-12-22)
+- **Live Overpass was down everywhere.** With the default list, a viewpoint search from Athens showed the error panel after 8.6 s: overpass-api.de answered 502 "at capacity" in 1.3 s, and maps.mail.ru timed out at 8 s. In the same minute, private.coffee and kumi.systems answered 200 with a broken-database runtime error, and overpass.osm.jp refused the connection. The error panel was the correct result.
+- **The rest of the real-API check ran against a local stand-in Overpass** (`OVERPASS_URL` pointed at it), so the real API, the real Nominatim and the built web were all exercised. Every step passed:
+  - list and map for a viewpoint idea and a cafe idea
+  - 10 km, then back to 3 km from the web cache
+  - "Use a different place", then "Athens" (an API cache hit)
+  - denied location → form, with all three validation messages
+  - one dead server first → results after 8.3 s, with one warn line naming the host
+  - every server dead → error panel after 16.3 s; after a restore, Try again works
+  - one Overpass call per new search, none for a repeat; the upstream gets coordinates rounded to 2 places; no console errors
+- **Screenshots** at 1280 and 360 of compact, found, denied, empty and error: zoom buttons 44×44, attribution link 89×44, no horizontal overflow, tiles load.
+- **Critique:** polish, 5 findings. Fixed: the pin over the "you" dot, the fit padding, the radius ring and scale, and the compact padding (`a046cef`). Not taken, by ruling (below): the full-width results row, and the "Lookouts can be a short drive away." line.
+- **Not yet seen with live results:** a real Overpass answer through the browser. Worth a look in the owner click-test, or in the Phase 7 rehearsal, once Overpass recovers.
+- Report and screenshots: the ledger's 2026-12-22 session.
 
 ### Rulings (details in the ledger)
 - **Main checkout:** we work in the main checkout, not a worktree, because Task 7 needs `apps/api/.env`.
@@ -48,6 +64,8 @@
 - **The fast 3 → 10 km test:** it runs found 3 km → slow 5 km → 10 km, because the radius toggle only exists once results show.
 - **Overpass fallback:** 8 s per server, so the worst case is about 16 s. The web's "taking longer" line can show briefly before the error panel. The web client has no timeout of its own.
 - **Leaflet prefix:** removed. The plan's copy lists only "© OpenStreetMap contributors", and Leaflet's BSD licence doesn't require credit on the map.
+- **Critique, full-width results row:** not taken. The owner chose the right column on 2026-11-30 (decision 1).
+- **Critique, "Lookouts can be a short drive away.":** not taken. The plan's approved empty copy is the same for every place type, and "Lookouts" only fits viewpoints.
 - **Parked:** the Nominatim gate's queue has no limit (low traffic). The other parked minors are listed in the ledger with the final review's triage.
 
 ### Owner decisions (closed 2026-11-30, list them in the PR)
@@ -408,7 +426,7 @@ Agent: the controller, with `itsadate-api` and `itsadate-web` for fixes.
 **Files:**
 - Modify: `docs/superpowers/START-HERE.md`, `docs/superpowers/plans/2026-11-20-00-roadmap.md`, and this plan (add a Status section at the top)
 
-- [ ] **Step 1: Real-API check.** From the main checkout, run the API and the web against `itsadate_dev`. Then, in a real browser:
+- [x] **Step 1: Real-API check.** From the main checkout, run the API and the web against `itsadate_dev`. Then, in a real browser:
   - "Find places near me" on a viewpoint idea and on a cafe idea (allow location)
   - switch to 10 km
   - "Use a different place", then "Athens"
@@ -417,10 +435,10 @@ Agent: the controller, with `itsadate-api` and `itsadate-web` for fixes.
   - set every `OVERPASS_URL` server to an unroutable URL, and check that the error panel shows with a working Try again after you restore it
 
   Confirm a single search makes one Overpass call (the API log), and that a repeat within the hour makes none. Expected: every step matches the copy above. Record anything that doesn't in the ledger.
-- [ ] **Step 2: Screenshots** at 1280px and 360px of compact, found, denied, empty and error, with the cached headless shell (see memory "Headless screenshots"). Stub geolocation and the API with Playwright routes for the states you can't reach live. Run the `open-design:design-critic` agent against `idea-detail.html`. Fix anything in scope that it marks "rework" or "polish".
-- [ ] **Step 3: Run** `npm run ci` and `npx prettier --check .`. Expected: exit 0 for both.
-- [ ] **Step 4: Update the docs.**
+- [x] **Step 2: Screenshots** at 1280px and 360px of compact, found, denied, empty and error, with the cached headless shell (see memory "Headless screenshots"). Stub geolocation and the API with Playwright routes for the states you can't reach live. Run the `open-design:design-critic` agent against `idea-detail.html`. Fix anything in scope that it marks "rework" or "polish".
+- [x] **Step 3: Run** `npm run ci` and `npx prettier --check .`. Expected: exit 0 for both.
+- [x] **Step 4: Update the docs.**
   - Add the plan's Status section: the commits per task, the ledger (`.superpowers/sdd/2026-11-29-phase-6b-places/progress.md`), the new copy awaiting approval, and the new env vars Render needs at cutover.
   - In START-HERE, add the Phase 7 notes: set `OSM_USER_AGENT` with a contact URL in Render; the OSM tile and Nominatim usage policies; `TRUST_PROXY` matters for the places rate limit too.
   - Mark the roadmap's 6b row.
-- [ ] **Step 5: Commit** `docs: phase 6b status and hand-off`, then open the PR into `modernize`.
+- [x] **Step 5: Commit** `docs: phase 6b status and hand-off`, then open the PR into `modernize`.

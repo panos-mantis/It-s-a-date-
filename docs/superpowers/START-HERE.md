@@ -1,6 +1,6 @@
 # START HERE — resuming the It's a Date modernization
 
-Last updated: 2026-12-11 (Phases 2–6a and the 6a CI fix merged; 6b at Task 7 on `phase-6b-places`). Read this first in a new session, then the files it points to.
+Last updated: 2026-12-22 (Phases 2–6a and the 6a CI fix merged; 6b done, its PR waiting for the owner). Read this first in a new session, then the files it points to.
 
 ## How to resume
 
@@ -10,8 +10,15 @@ Last updated: 2026-12-11 (Phases 2–6a and the 6a CI fix merged; 6b at Task 7 o
    - a double click's second click is ignored through `event.detail`
    - a save in flight is seen through `queryClient.isMutating`
    - the next state is read from the query cache
-4. **Phase 6b (nearby places): only Task 7 is left.** The branch `phase-6b-places` is rebased onto `modernize` at `d9b5e89`. Tasks 1–6, the final whole-branch review and its fix wave are done. The fix wave added the Overpass fallback list and the 44px attribution. The plan, `docs/superpowers/plans/2026-11-29-phase-6b-places.md`, starts with a Status section that says how to do Task 7: the real-API check, screenshots, the critique and the PR. No owner input is needed.
+4. **Phase 6b (nearby places) is done; its PR into `modernize` waits for the owner.** The branch is `phase-6b-places`, based on `d9b5e89`. Task 7 ran on 2026-12-22. Every public Overpass server was down that day, so the live search correctly showed the error panel. The rest of the check passed against a local stand-in Overpass. The critique's polish is in (`a046cef`). Details are in the plan's Status section, `docs/superpowers/plans/2026-11-29-phase-6b-places.md`. **Next: Phase 7**, whose plan is written once 6b merges.
 5. Each phase ends with its own PR into `modernize`. Never merge a PR yourself: the owner merges.
+
+**Hand-off notes from Phase 6b, for Phase 7**
+- **New Render env vars:** `OVERPASS_URL` (the comma-separated list, tried in order), `NOMINATIM_URL`, `PLACES_RATE_LIMIT_MAX`, and `OSM_USER_AGENT` with a contact. The owner sets `OSM_USER_AGENT` with their own contact, in Render and in `apps/api/.env`; agents never handle it. Locally it still falls back to `ItsADate/1.0`.
+- **OSM usage policies:** follow the tile policy and the Nominatim policy: a User-Agent with a contact, at most 1 request per second to Nominatim, the visible attribution, and caching.
+- **`TRUST_PROXY`** matters for the places rate limit too: behind Render, without it every visitor shares one IP's limit.
+- **Overpass is fragile:** on 2026-12-22 every public server failed. If that keeps happening, consider a paid or self-hosted Overpass, and list it first in `OVERPASS_URL`.
+- A real Overpass answer hasn't been seen in the browser yet. Check it in the owner click-test or the Phase 7 rehearsal.
 
 **Hand-off notes from Phase 6a, for Phase 7**
 - The new Save index needs `syncIndexes()` on deploy, because `autoIndex` is off.
