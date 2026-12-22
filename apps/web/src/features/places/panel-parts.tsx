@@ -6,16 +6,20 @@ import { cn } from '../../lib/cn';
 export function PanelCard({
   children,
   className,
+  compact = false,
   ...rest
 }: {
   children: ReactNode;
   className?: string;
+  /** The collapsed card keeps 20px at every width, like the rating card above it. */
+  compact?: boolean;
 } & Omit<HTMLAttributes<HTMLElement>, 'children' | 'className'>) {
   return (
     <section
       {...rest}
       className={cn(
-        'scroll-mt-24 rounded-lg border border-border bg-surface p-5 sm:p-8 @container',
+        'scroll-mt-24 rounded-lg border border-border bg-surface p-5 @container',
+        !compact && 'sm:p-8',
         className,
       )}
     >

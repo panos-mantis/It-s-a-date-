@@ -166,6 +166,7 @@ function Found({
                 active={active}
                 onActive={setActive}
                 visibleCount={collapsed ? PHONE_COUNT : undefined}
+                radius={radius}
               />
             </Suspense>
           ) : (
@@ -203,7 +204,7 @@ function Found({
 
 function Compact({ plural, note, onFind }: { plural: string; note: string; onFind: () => void }) {
   return (
-    <PanelCard aria-labelledby="places-title">
+    <PanelCard aria-labelledby="places-title" compact>
       <div className="flex flex-col items-start gap-3">
         <div>
           <h2 id="places-title" className={headingClasses}>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import L from 'leaflet';
 import {
   AttributionControl,
+  Circle,
   MapContainer,
   Marker,
   TileLayer,
@@ -20,7 +21,15 @@ export interface PlacesMapProps {
   onActive: (i: number | null) => void;
   /** Markers at an index at or past this fade out (the phone list shows only the nearest few). */
   visibleCount?: number;
+  /** The search radius in metres, drawn as a dashed ring around the origin. */
+  radius?: number;
 }
+
+/** Room for the legend (top left), the zoom control (top right), the scale and the attribution. */
+const FIT_OPTIONS: L.FitBoundsOptions = {
+  paddingTopLeft: [16, 56],
+  paddingBottomRight: [56, 64],
+};
 
 const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const ATTRIBUTION =
@@ -64,8 +73,21 @@ function FitToBounds({ bounds, animate }: { bounds: L.LatLngBounds; animate: boo
   useEffect(() => {
     if (fitted.current === key) return;
     fitted.current = key;
-    map.fitBounds(bounds, { padding: [32, 32], animate });
+    map.fitBounds(bounds, { ...FIT_OPTIONS, animate });
   }, [map, bounds, key, animate]);
+  return null;
+}
+
+/** Leaflet's metric scale bar. Skipped on a map with no size (it would compute NaN). */
+function Scale() {
+  const map = useMap();
+  useEffect(() => {
+    if (map.getSize().x === 0) return;
+    const control = L.control.scale({ position: 'bottomleft', imperial: false }).addTo(map);
+    return () => {
+      control.remove();
+    };
+  }, [map]);
   return null;
 }
 
@@ -75,6 +97,7 @@ export default function PlacesMap({
   active,
   onActive,
   visibleCount = Infinity,
+  radius,
 }: PlacesMapProps) {
   const bounds = useMemo(
     () =>
@@ -95,7 +118,9 @@ export default function PlacesMap({
     >
       <MapContainer
         bounds={bounds}
-        boundsOptions={{ padding: [32, 32] }}
+        boundsOptions={FIT_OPTIONS}
+        // Quarter steps, so the fit doesn't lose a whole zoom level to the control padding.
+        zoomSnap={0.25}
         scrollWheelZoom={false}
         zoomControl={false}
         attributionControl={false}
@@ -106,13 +131,28 @@ export default function PlacesMap({
       >
         <ZoomControl position="topright" />
         <AttributionControl position="bottomright" prefix={false} />
+        <Scale />
         <FitToBounds bounds={bounds} animate={!reduceMotion} />
         <TileLayer url={TILE_URL} attribution={ATTRIBUTION} maxZoom={19} />
+        {radius !== undefined && (
+          <Circle
+            center={[origin.lat, origin.lng]}
+            radius={radius}
+            interactive={false}
+            // Leaflet options, not pathOptions: setStyle never applies a className.
+            className="places-radius"
+            fill={false}
+            weight={1.5}
+            dashArray="6 6"
+          />
+        )}
+        {/* Below the place pins, so the nearest pin's number is never covered. */}
         <Marker
           position={[origin.lat, origin.lng]}
           icon={youIcon}
           interactive={false}
           keyboard={false}
+          zIndexOffset={-1000}
         />
         {places.map((place, i) => (
           <Marker

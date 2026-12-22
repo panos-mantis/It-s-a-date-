@@ -1,5 +1,5 @@
 import type { IdeaDTO } from '@itsadate/shared';
-import { Compass, ImageOff, WifiOff } from 'lucide-react';
+import { Compass, House, ImageOff, WifiOff } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { paths } from '../../app/paths';
 import { Button, buttonClasses, Chip, EmptyState, Skeleton, StarRating } from '../../components/ui';
@@ -47,9 +47,8 @@ function DetailSkeleton() {
 }
 
 function Detail({ idea }: { idea: IdeaDTO }) {
-  const meta = [ideaMeta(idea), idea.placeType === 'none' ? 'Plan it at home' : null]
-    .filter((part): part is string => part !== null)
-    .join(' · ');
+  const base = ideaMeta(idea) ?? '';
+  const atHome = idea.placeType === 'none';
   const paragraphs = idea.description.split(/\n+/).filter((p) => p.trim() !== '');
   return (
     <>
@@ -94,7 +93,23 @@ function Detail({ idea }: { idea: IdeaDTO }) {
             {idea.title}
           </h1>
           <div className="flex flex-col gap-2">
-            {meta !== '' && <p className="text-sm text-muted">{meta}</p>}
+            {(base !== '' || atHome) && (
+              <p className="text-sm text-muted">
+                {base}
+                {base !== '' && atHome && ' · '}
+                {atHome && (
+                  <>
+                    <House
+                      aria-hidden="true"
+                      size={14}
+                      strokeWidth={1.75}
+                      className="mr-1 inline-block align-[-2px]"
+                    />
+                    Plan it at home
+                  </>
+                )}
+              </p>
+            )}
             <StarRating value={idea.ratingAvg} count={idea.ratingCount} format="detail" />
           </div>
           <div className="flex min-w-0 items-center gap-2.5 text-sm">

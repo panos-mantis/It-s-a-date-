@@ -30,3 +30,21 @@
   padding: 0 2px;
   color: var(--color-accent-ink);
 }
+
+/* The search radius ring (design: dashed, muted, no fill). */
+.leaflet-container .places-radius {
+  stroke: var(--color-muted);
+}
+
+/* Leaflet's scale bar in the bottom-left corner, above the attribution strip's height. */
+.leaflet-container .leaflet-control-scale {
+  margin: 0 0 12px 12px;
+}
+.leaflet-container .leaflet-control-scale-line {
+  border-color: var(--color-fg);
+  background: var(--color-overlay);
+  color: var(--color-fg);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}

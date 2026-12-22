@@ -96,6 +96,29 @@ describe('PlacesMap stability and controls', () => {
     ).not.toBeNull();
     expect(container.querySelector('.leaflet-top.leaflet-left .leaflet-control-zoom')).toBeNull();
   });
+
+  it('draws the search radius as a dashed ring only when given one, under the place pins', () => {
+    const { container, rerender } = render(
+      <PlacesMap places={places} origin={origin} active={null} onActive={() => {}} />,
+    );
+    expect(container.querySelector('.places-radius')).toBeNull();
+    rerender(
+      <PlacesMap places={places} origin={origin} active={null} onActive={() => {}} radius={3000} />,
+    );
+    const ring = container.querySelector('.places-radius');
+    expect(ring).not.toBeNull();
+    expect(ring?.getAttribute('stroke-dasharray')).toBe('6 6');
+    expect(ring?.getAttribute('fill')).toBe('none');
+    // Leaflet stacks a marker at its pixel y plus zIndexOffset; the you dot sits 1000 below.
+    const offset = (m: HTMLElement) => {
+      const y = Number.parseFloat(m.style.top); // jsdom has no 3D transforms, so Leaflet uses top
+      return Number(m.style.zIndex) - y;
+    };
+    const all = markers(container);
+    const you = all.find((m) => !/\d/.test(m.textContent ?? ''));
+    expect(you && offset(you)).toBe(-1000);
+    expect(all.filter((m) => m !== you).every((m) => offset(m) === 0)).toBe(true);
+  });
 });
 
 describe('PlacesMap attribution', () => {
@@ -140,7 +163,7 @@ describe('PlacesMap refitting', () => {
     expect(fit).toHaveBeenCalledTimes(1);
     const [bounds, options] = fit.mock.calls[0]!;
     expect((bounds as L.LatLngBounds).contains([51.6, -0.3])).toBe(true);
-    expect(options).toMatchObject({ padding: [32, 32] });
+    expect(options).toMatchObject({ paddingTopLeft: [16, 56], paddingBottomRight: [56, 64] });
     fit.mockRestore();
   });
 });

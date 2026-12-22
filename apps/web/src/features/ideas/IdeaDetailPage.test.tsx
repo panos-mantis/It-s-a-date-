@@ -80,7 +80,8 @@ describe('Detail', () => {
     ideaStore.set([{ ...golden, placeType: 'none', budget: null, duration: null }]);
     renderApp(`/ideas/${golden.id}`);
     await screen.findByRole('heading', { level: 1, name: golden.title });
-    expect(screen.getByText('Plan it at home')).toBeInTheDocument();
+    const atHome = screen.getByText('Plan it at home');
+    expect(atHome.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 
   it('shows a skeleton while loading', async () => {
